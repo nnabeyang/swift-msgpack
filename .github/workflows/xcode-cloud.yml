@@ -1,0 +1,87 @@
+name: Xcode Cloud
+
+# Commenting `/xcode-cloud` on a pull request starts a build of the benchmarks on Xcode Cloud for it. The build
+# measures the pull request's version and its base's in the same run (see Development/BenchmarkApp/README.md).
+#
+# A workflow that runs on a comment uses the file of the default branch, and the secrets of the repository, so
+# only the owner's comments start a build, and the job doesn't check out the pull request.
+#
+# Xcode Cloud builds a branch of this repository by its name, so a pull request from a fork, whose branch may have
+# the name of another branch here, doesn't start a build.
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  issues: write
+  pull-requests: write
+
+jobs:
+  start:
+    name: Start a build of Xcode Cloud
+    if: >-
+      github.event.issue.pull_request
+      && github.event.comment.author_association == 'OWNER'
+      && github.event.comment.body == '/xcode-cloud'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Acknowledge the comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh api --method POST
+          "repos/${{ github.repository }}/issues/comments/${{ github.event.comment.id }}/reactions"
+          -f content=eyes
+
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Start a build
+        id: start
+        env:
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+          # The workflow of Xcode Cloud that runs the benchmarks.
+          XCODE_CLOUD_WORKFLOW_ID: 8307331A-D79C-4254-AF88-C4818920AF9E
+          PULL_REQUEST: ${{ github.event.issue.number }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -o pipefail
+          pull_request=$(gh pr view "$PULL_REQUEST" --repo "${{ github.repository }}" \
+            --json headRefName,isCrossRepository --jq '"\(.headRefName) \(.isCrossRepository)"')
+          read -r branch from_fork <<< "$pull_request"
+          if [ "$from_fork" != false ]; then
+            echo "Xcode Cloud builds only branches of this repository, and this pull request is from a fork." \
+              | tee "$RUNNER_TEMP/start.log"
+            exit 1
+          fi
+          Development/BenchmarkApp/scripts/start-xcode-cloud-build.py "$branch" 2>&1 | tee "$RUNNER_TEMP/start.log"
+
+      - name: Report the build
+        if: ${{ always() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OUTCOME: ${{ steps.start.outcome }}
+          PULL_REQUEST: ${{ github.event.issue.number }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ "$OUTCOME" = success ]; then
+            title="Xcode Cloud started a build."
+          else
+            title="Xcode Cloud didn't start a build."
+          fi
+          {
+            echo "$title"
+            echo
+            echo '```'
+            cat "$RUNNER_TEMP/start.log" 2>/dev/null
+            echo '```'
+            echo
+            echo "$RUN_URL"
+          } > "$RUNNER_TEMP/comment.md"
+          gh pr comment "$PULL_REQUEST" --repo "${{ github.repository }}" --body-file "$RUNNER_TEMP/comment.md"
