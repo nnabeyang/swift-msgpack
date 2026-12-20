@@ -134,6 +134,32 @@ let package = Package(
 )
 ```
 
+### Traits
+
+- `Codable` (default): `MsgPackEncoder` and `MsgPackDecoder`, on Codable and Foundation.
+- `SwiftSerialization` (experimental): `MsgPackSerializer` and `MsgPackDeserializer`, on [swift-serialization](https://github.com/swiftlang/swift-serialization)'s common layer, which also work in Embedded Swift, such as WebAssembly. A package that uses only the default trait neither fetches nor builds swift-serialization.
+
+```swift
+.package(url: "https://github.com/nnabeyang/swift-msgpack", branch: "experimental/embedded", traits: ["SwiftSerialization"]),
+```
+
+```swift
+import Serialization
+import SwiftMsgpack
+
+@CommonSerializable
+@CommonDeserializable
+struct Point: Equatable {
+    let x: Int8
+    let y: Int8
+}
+
+let bytes = try MsgPackSerializer().serialize(Point(x: 1, y: -2)) { span in span.withUnsafeBytes { Array($0) } }
+let point = try MsgPackDeserializer().deserialize(Point.self, from: bytes.span.bytes)
+```
+
+In Embedded Swift, `String` keeps its Unicode data in a separate library, which an app that reads structs must link: pass `-lswiftUnicodeDataTables` to the linker, as `Development/EmbeddedDemo/Toolsets/UnicodeDataTables.json` does. `Date` is available with `import SwiftMsgpack`, also where Foundation isn't. `Development/EmbeddedDemo/build.sh` builds and runs a demo for WebAssembly or for Embedded Swift on macOS.
+
 ## License
 
 swift-msgpack is published under the MIT License. See the LICENSE file for details.
