@@ -129,8 +129,8 @@ def report(metrics: list[dict], summary: dict, build: str, commit: str, baseline
     lines += [
         "",
         "The values are medians of the clock time of 10 iterations, and compare only with the other version's of the"
-        " same run. When the two versions are the same code, they differ by up to 6 to 8%, so a difference a little"
-        f" over {THRESHOLD:.0%} may be noise.",
+        " same run. When the two versions were the same code, they differed by up to about 11%, so a difference over"
+        f" {THRESHOLD:.0%} may be noise.",
     ]
     return "\n".join(lines) + "\n"
 
