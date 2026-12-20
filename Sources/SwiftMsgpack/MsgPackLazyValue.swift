@@ -5,7 +5,7 @@ final class LazyArrayCursor {
     let start: UnsafeRawPointer
     let count: Int
 
-    private var materialised: [MsgPackValue]
+    private var materialised: [MsgPackDecodedValue]
     private var nextElement: UnsafeRawPointer
 
     /// Number of elements that have been materialised so far. Exposed
@@ -22,7 +22,7 @@ final class LazyArrayCursor {
         materialised.reserveCapacity(count)
     }
 
-    func element(at index: Int) -> MsgPackValue {
+    func element(at index: Int) -> MsgPackDecodedValue {
         precondition(index >= 0 && index < count, "LazyArrayCursor element(at:) out of range \(index) vs count \(count)")
         while materialised.count <= index {
             scanner.seek(to: nextElement)
@@ -32,7 +32,7 @@ final class LazyArrayCursor {
         return materialised[index]
     }
 
-    func elements() -> [MsgPackValue] {
+    func elements() -> [MsgPackDecodedValue] {
         while materialised.count < count {
             scanner.seek(to: nextElement)
             materialised.append(scanner.scanLazy())
@@ -47,7 +47,7 @@ final class LazyMapCursor {
     let start: UnsafeRawPointer
     let pairCount: Int
 
-    private var pairs: [(MsgPackValue, MsgPackValue)]
+    private var pairs: [(MsgPackDecodedValue, MsgPackDecodedValue)]
     private var stringIndex: [String: Int]
     /// Number of (key, value) pairs already walked. Exposed so tests
     /// can assert lazy invariants (e.g. "only the first K pairs were
@@ -67,7 +67,7 @@ final class LazyMapCursor {
         nextPair = start
     }
 
-    private func consumeNext() -> (MsgPackValue, MsgPackValue, String?) {
+    private func consumeNext() -> (MsgPackDecodedValue, MsgPackDecodedValue, String?) {
         scanner.seek(to: nextPair)
         let k = scanner.scanLazy()
         let v = scanner.scanLazy()
@@ -87,7 +87,7 @@ final class LazyMapCursor {
     /// Walk forward through the payload until the target string key is
     /// found or the map is exhausted. Already-walked entries stay
     /// cached so a second lookup is O(1).
-    func value(forStringKey key: String) -> MsgPackValue? {
+    func value(forStringKey key: String) -> MsgPackDecodedValue? {
         if let idx = stringIndex[key] {
             return pairs[idx].1
         }
@@ -102,11 +102,11 @@ final class LazyMapCursor {
 
     /// All entries in encountered order, as a flat [k, v, k, v, ...]
     /// array. Triggers a complete walk of the payload.
-    func entries() -> [MsgPackValue] {
+    func entries() -> [MsgPackDecodedValue] {
         while consumedPairs < pairCount {
             _ = consumeNext()
         }
-        var arr: [MsgPackValue] = []
+        var arr: [MsgPackDecodedValue] = []
         arr.reserveCapacity(pairCount * 2)
         for (k, v) in pairs {
             arr.append(k)
