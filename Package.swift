@@ -52,5 +52,15 @@ let package = Package(
             name: "SwiftMsgpackTests",
             dependencies: ["SwiftMsgpack"]
         ),
+        // The tests of the SwiftSerialization trait, with swift-testing.
+        .testTarget(
+            name: "SwiftMsgpackSerializationTests",
+            dependencies: [
+                "SwiftMsgpack",
+                .product(name: "Serialization", package: "swift-serialization", condition: .when(traits: ["SwiftSerialization"])),
+                // Checks that extension types also work in another format.
+                .product(name: "SerializationJSON", package: "swift-serialization", condition: .when(traits: ["SwiftSerialization"])),
+            ]
+        ),
     ]
 )
