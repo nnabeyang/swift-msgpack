@@ -15,7 +15,7 @@ This repository provides a **MessagePack encoder and decoder for Swift** that in
 
 - Encodes and decodes Swift types using the `Codable` protocol
 - Seamless integration with **Swift Package Manager**
-- Compatible with **Swift 6**
+- Compatible with **Swift 6.4**, macOS 27 and iOS 27 or later
 - Works on **Linux, iOS, and macOS**
 - Published under the **MIT License**
 
