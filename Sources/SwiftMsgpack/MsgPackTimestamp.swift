@@ -1,17 +1,25 @@
 #if Codable
 import Foundation
+#endif
 
-public struct MsgPackTimestamp: Equatable {
+/// A MessagePack Timestamp (extension type -1): seconds and nanoseconds since 1970-01-01 00:00:00 UTC.
+public struct MsgPackTimestamp: Hashable, Sendable {
+    /// Seconds since 1970-01-01 00:00:00 UTC.
     public var seconds: Int64
+    /// Nanoseconds in the second, `0...999_999_999`.
     public var nanoseconds: Int32
-    enum CodingKeys: CodingKey {
-        case seconds
-        case nanoseconds
-    }
 
     public init(seconds: Int64, nanoseconds: Int32) {
         self.seconds = seconds
         self.nanoseconds = nanoseconds
+    }
+}
+
+#if Codable
+extension MsgPackTimestamp {
+    enum CodingKeys: CodingKey {
+        case seconds
+        case nanoseconds
     }
 }
 

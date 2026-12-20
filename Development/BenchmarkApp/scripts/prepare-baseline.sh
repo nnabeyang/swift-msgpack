@@ -7,7 +7,8 @@
 # branched from. Any commit or tag can be given instead, such as the latest release. The script writes a package whose
 # only target, SwiftMsgpackBaseline, is the baseline's Sources/SwiftMsgpack, so that Packages/BenchmarkSupport links it
 # next to the working tree's SwiftMsgpack, and the benchmarks measure both in the same run. It refuses a baseline whose
-# Package.swift has settings, as the package it writes builds the target with none but the default trait, Codable. Run this script again whenever the baseline should change; Xcode Cloud runs it from
+# Package.swift has settings other than those of the SwiftSerialization trait, as the package it writes builds the target
+# with none but the default trait, Codable. Run this script again whenever the baseline should change; Xcode Cloud runs it from
 # ci_scripts/ci_post_clone.sh.
 set -euo pipefail
 
@@ -41,7 +42,10 @@ if [ -z "$platforms" ]; then
     echo "error: the baseline's Package.swift has no line of platforms" >&2
     exit 1
 fi
-if printf '%s\n' "$manifest" | grep -qE 'swiftSettings|cSettings|linkerSettings|unsafeFlags'; then
+# Settings that apply only with the SwiftSerialization trait don't matter, as the package builds the Codable code only.
+settings_check="$(printf '%s\n' "$manifest" |
+    perl -0pe 's/swiftSettings:\s*\[\s*(?:\.\w+\("[^"]*",\s*\.when\(traits:\s*\["SwiftSerialization"\]\)\),?\s*)+\],?//g')"
+if printf '%s\n' "$settings_check" | grep -qE 'swiftSettings|cSettings|linkerSettings|unsafeFlags'; then
     echo "error: the baseline's Package.swift has settings, which the package of the baseline doesn't build with" >&2
     exit 1
 fi
