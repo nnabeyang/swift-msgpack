@@ -1,3 +1,4 @@
+#if Codable
 import XCTest
 @testable import SwiftMsgpack
 
@@ -365,3 +366,4 @@ private extension Data {
         self = Data(bytes)
     }
 }
+#endif

@@ -1,3 +1,4 @@
+#if Codable
 import Foundation
 
 enum MsgPackValueLiteralType {
@@ -529,3 +530,4 @@ extension MsgPackScanner {
         }
     }
 }
+#endif

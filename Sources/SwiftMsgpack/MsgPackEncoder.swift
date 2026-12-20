@@ -1,3 +1,4 @@
+#if Codable
 import Foundation
 
 private protocol _MsgPackDictionaryEncodableMarker {}
@@ -1007,3 +1008,4 @@ extension UInt {
     static let maxUint4 = 1 << 4 - 1
     static let maxUint5 = 1 << 5 - 1
 }
+#endif

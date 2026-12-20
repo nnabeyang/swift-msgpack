@@ -7,7 +7,7 @@
 # branched from. Any commit or tag can be given instead, such as the latest release. The script writes a package whose
 # only target, SwiftMsgpackBaseline, is the baseline's Sources/SwiftMsgpack, so that Packages/BenchmarkSupport links it
 # next to the working tree's SwiftMsgpack, and the benchmarks measure both in the same run. It refuses a baseline whose
-# Package.swift has settings, as the package it writes builds the target with none. Run this script again whenever the baseline should change; Xcode Cloud runs it from
+# Package.swift has settings, as the package it writes builds the target with none but the default trait, Codable. Run this script again whenever the baseline should change; Xcode Cloud runs it from
 # ci_scripts/ci_post_clone.sh.
 set -euo pipefail
 
@@ -63,7 +63,8 @@ $platforms
         .library(name: "SwiftMsgpackBaseline", targets: ["SwiftMsgpackBaseline"])
     ],
     targets: [
-        .target(name: "SwiftMsgpackBaseline", path: "Sources/SwiftMsgpack")
+        // The code that the default trait, Codable, builds.
+        .target(name: "SwiftMsgpackBaseline", path: "Sources/SwiftMsgpack", swiftSettings: [.define("Codable")])
     ]
 )
 SWIFT

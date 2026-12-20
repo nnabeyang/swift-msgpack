@@ -1,3 +1,4 @@
+#if Codable
 import XCTest
 @testable import SwiftMsgpack
 
@@ -19,3 +20,4 @@ final class EncodeStr8UnsupportTests: XCTestCase {
         t(in: Data("abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz".utf8), type: Data.self, out: "da00686162636465666768696a6b6c6d6e6f707172737475767778797a6162636465666768696a6b6c6d6e6f707172737475767778797a6162636465666768696a6b6c6d6e6f707172737475767778797a6162636465666768696a6b6c6d6e6f707172737475767778797a")
     }
 }
+#endif

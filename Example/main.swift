@@ -1,3 +1,4 @@
+#if Codable
 import SwiftMsgpack
 
 struct Coordinate: Codable {
@@ -59,3 +60,4 @@ print(any)
 //         ),
 //     ]
 // )
+#endif

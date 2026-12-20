@@ -1,3 +1,4 @@
+#if Codable
 import Foundation
 
 public struct MsgPackTimestamp: Equatable {
@@ -46,3 +47,4 @@ extension MsgPackTimestamp: MsgPackCodable {
         return nanoseconds.bigEndianBytes(as: Int32.self) + seconds.bigEndianBytes(as: Int64.self)
     }
 }
+#endif

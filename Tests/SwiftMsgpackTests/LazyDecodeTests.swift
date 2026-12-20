@@ -1,3 +1,4 @@
+#if Codable
 import XCTest
 @testable import SwiftMsgpack
 
@@ -326,3 +327,4 @@ final class LazyDecodeTests: XCTestCase {
         XCTAssertEqual(lazy["alsoOk"], 11)
     }
 }
+#endif

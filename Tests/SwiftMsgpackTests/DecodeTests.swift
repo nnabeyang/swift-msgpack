@@ -1,3 +1,4 @@
+#if Codable
 import XCTest
 @testable import SwiftMsgpack
 
@@ -575,3 +576,4 @@ struct ConfiguredInt: CodableWithConfiguration, Equatable {
         try container.encode(value * configuration.multiplier)
     }
 }
+#endif

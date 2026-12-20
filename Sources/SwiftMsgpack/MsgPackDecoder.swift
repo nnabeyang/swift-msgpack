@@ -1,3 +1,4 @@
+#if Codable
 import Foundation
 
 private protocol _MsgPackDictionaryDecodableMarker {}
@@ -936,3 +937,4 @@ private extension Optional {
         self = value
     }
 }
+#endif

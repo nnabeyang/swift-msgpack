@@ -1,3 +1,4 @@
+#if Codable
 import Foundation
 
 final class LazyArrayCursor {
@@ -128,3 +129,4 @@ final class LazyMapCursor {
         value(forStringKey: key) != nil
     }
 }
+#endif
