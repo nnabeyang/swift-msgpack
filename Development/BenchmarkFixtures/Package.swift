@@ -43,5 +43,10 @@ let package = Package(
             name: "ExportCorpora",
             dependencies: ["RealWorldModels"]
         ),
+        // The synthetic inputs, for the browser benchmark (Development/WasmBenchmark).
+        .executableTarget(
+            name: "ExportFixtures",
+            dependencies: [.product(name: "SwiftMsgpack", package: "swift-msgpack")]
+        ),
     ]
 )

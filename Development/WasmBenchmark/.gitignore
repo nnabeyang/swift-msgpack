@@ -1,0 +1,8 @@
+.DS_Store
+/.build
+/.swiftpm
+Package.resolved
+node_modules
+dist
+# Written by ExportFixtures (see README.md).
+/public/fixtures
