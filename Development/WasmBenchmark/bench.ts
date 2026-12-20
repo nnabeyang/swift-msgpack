@@ -155,7 +155,7 @@ function render(rows: Row[]) {
     "</table>";
 }
 
-async function run(swift: SwiftBench, inputBytes: Map<string, Uint8Array>, only?: string[]) {
+async function run(swift: SwiftBench, inputBytes: Map<string, Uint8Array>, only?: string[], columns?: string[]) {
   const status = document.querySelector("#status")!;
   const decoder = new Decoder();
   const encoder = new Encoder();
@@ -202,16 +202,18 @@ async function run(swift: SwiftBench, inputBytes: Map<string, Uint8Array>, only?
       ["encode wasm (inside)", (n) => swift.encodeLoop(id, n)],
     ];
     const row: Row = { input: name, bytes: bytes.length };
-    for (const [label, timed] of timings) {
+    for (const [label, timed] of timings.filter(([label]) => columns?.includes(label) ?? true)) {
       status.textContent = `${name}: ${label}`;
       const timing = await time(timed);
       row[`${label} warm`] = timing.warm;
       row[`${label} cold`] = timing.cold;
     }
-    row["decode js/wasm"] = (row["decode js warm"] as number) / (row["decode wasm warm"] as number);
-    row["encode js/wasm"] = (row["encode js warm"] as number) / (row["encode wasm warm"] as number);
-    row["decode msgpackr/wasm"] = (row["decode msgpackr warm"] as number) / (row["decode wasm warm"] as number);
-    row["encode msgpackr/wasm"] = (row["encode msgpackr warm"] as number) / (row["encode wasm warm"] as number);
+    if (columns === undefined) {
+      row["decode js/wasm"] = (row["decode js warm"] as number) / (row["decode wasm warm"] as number);
+      row["encode js/wasm"] = (row["encode js warm"] as number) / (row["encode wasm warm"] as number);
+      row["decode msgpackr/wasm"] = (row["decode msgpackr warm"] as number) / (row["decode wasm warm"] as number);
+      row["encode msgpackr/wasm"] = (row["encode msgpackr warm"] as number) / (row["encode wasm warm"] as number);
+    }
     rows.push(row);
     render(rows);
   }
@@ -225,10 +227,10 @@ await init();
 const swift = (globalThis as any).swiftBench as SwiftBench;
 const inputBytes = await loadInputs();
 const button = document.querySelector<HTMLButtonElement>("#run")!;
-const runAll = async (only?: string[]) => {
+const runAll = async (only?: string[], columns?: string[]) => {
   button.disabled = true;
   try {
-    return await run(swift, inputBytes, only);
+    return await run(swift, inputBytes, only, columns);
   } catch (error) {
     document.querySelector("#status")!.textContent = String(error);
     throw error;
@@ -236,7 +238,8 @@ const runAll = async (only?: string[]) => {
     button.disabled = false;
   }
 };
-// `runBench()` or `runBench(["twitter"])` from the console does the same as the button.
+// `runBench()` or `runBench(["twitter"])` from the console does the same as the button. A second argument times only
+// those columns, such as `runBench(["twitter"], ["decode wasm (inside)"])`, as scripts/compare.mjs does.
 (window as any).runBench = runAll;
 button.onclick = () => runAll();
 button.disabled = false;

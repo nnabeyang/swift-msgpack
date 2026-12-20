@@ -1,0 +1,190 @@
+name: Browser benchmark
+
+# On a pull request that changes the library or the benchmark, times the browser benchmark (Development/WasmBenchmark)
+# built from the pull request and from its base, in the same run of headless Chromium, and comments the table on the
+# pull request; a later run updates the comment, which starts with `<!-- wasm-benchmark-report -->`.
+#
+# The inputs include the corpora of the benchmark app, from the repository that
+# Development/BenchmarkApp/Packages/BenchmarkAssets/Package.swift names, which a token of the GitHub App in the
+# secrets MSGPACK_ASSETS_APP_CLIENT_ID and MSGPACK_ASSETS_APP_PRIVATE_KEY reads. Pull requests from forks don't get
+# the secrets, so they are skipped.
+
+on:
+  pull_request:
+    paths:
+      - 'Sources/**'
+      - 'Package.swift'
+      - 'Package.resolved'
+      - 'Development/WasmBenchmark/**'
+      - 'Development/BenchmarkFixtures/**'
+      - '.github/workflows/wasm-benchmark.yml'
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: wasm-benchmark-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  compare:
+    name: Compare with the base
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # The Swift SDK must be of the same version as the toolchain of the image.
+    container:
+      image: swift:6.4.4-noble
+    defaults:
+      run:
+        working-directory: Development/WasmBenchmark
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The pull request's commit, not the merge commit, and the history, for the merge base.
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install the tools
+        working-directory: .
+        run: |
+          apt-get update
+          # curl downloads the corpora; wasm-opt optimizes the WebAssembly, as an app would be shipped.
+          apt-get install -y --no-install-recommends curl binaryen
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Install Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - name: Install pnpm
+        run: npm install -g pnpm@10
+
+      - name: Install the Swift SDK for WebAssembly
+        run: >-
+          swift sdk install
+          https://download.swift.org/swift-6.4.4-release/wasm-sdk/swift-6.4.4-RELEASE/swift-6.4.4-RELEASE_wasm.artifactbundle.tar.gz
+          --checksum 01e9c7af493f398d545050d5279901fff0fd9f3d0bd2fb345fd5ea862063a734
+
+      - name: Check out the baseline
+        id: baseline
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          baseline=$(git merge-base "$HEAD_SHA" "$BASE_SHA")
+          git worktree add --detach "$RUNNER_TEMP/baseline" "$baseline"
+          echo "sha=$baseline" >> "$GITHUB_OUTPUT"
+          # The page uses the SwiftSerialization trait, which a baseline before it doesn't have.
+          if [ -d "$RUNNER_TEMP/baseline/Sources/SwiftMsgpack/SwiftSerialization" ]; then
+            echo "comparable=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "comparable=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Find the repository of the assets
+        id: assets
+        if: steps.baseline.outputs.comparable == 'true'
+        working-directory: .
+        run: |
+          # The URL is https://api.github.com/repos/<owner>/<repository>/releases/assets/<id>.zip.
+          url=$(sed -n 's/.*url: "\(https:[^"]*\)".*/\1/p' Development/BenchmarkApp/Packages/BenchmarkAssets/Package.swift)
+          path=${url#https://api.github.com/repos/}
+          echo "owner=${path%%/*}" >> "$GITHUB_OUTPUT"
+          path=${path#*/}
+          echo "repository=${path%%/*}" >> "$GITHUB_OUTPUT"
+
+      - name: Create a token for the assets
+        id: token
+        if: steps.baseline.outputs.comparable == 'true'
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ secrets.MSGPACK_ASSETS_APP_CLIENT_ID }}
+          private-key: ${{ secrets.MSGPACK_ASSETS_APP_PRIVATE_KEY }}
+          owner: ${{ steps.assets.outputs.owner }}
+          repositories: ${{ steps.assets.outputs.repository }}
+          permission-contents: read
+
+      - name: Fetch the inputs
+        if: steps.baseline.outputs.comparable == 'true'
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+        run: scripts/fetch-inputs.sh
+
+      - name: Install the page's dependencies
+        if: steps.baseline.outputs.comparable == 'true'
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps chromium
+
+      - name: Build the pull request's page
+        if: steps.baseline.outputs.comparable == 'true'
+        run: |
+          pnpm build
+          mv dist "$RUNNER_TEMP/dist-current"
+
+      - name: Build the baseline's page
+        if: steps.baseline.outputs.comparable == 'true'
+        env:
+          SWIFT_MSGPACK_PATH: ${{ runner.temp }}/baseline
+        run: |
+          pnpm build
+          mv dist "$RUNNER_TEMP/dist-baseline"
+
+      - name: Time both pages
+        if: steps.baseline.outputs.comparable == 'true'
+        env:
+          BASELINE_LABEL: ${{ steps.baseline.outputs.sha }}
+          CURRENT_LABEL: ${{ github.event.pull_request.head.sha }}
+        run: >-
+          node scripts/compare.mjs
+          --baseline "$RUNNER_TEMP/dist-baseline"
+          --current "$RUNNER_TEMP/dist-current"
+          --out "$RUNNER_TEMP/report.md"
+          --json "$RUNNER_TEMP/results.json"
+
+      - name: Write why it wasn't compared
+        if: steps.baseline.outputs.comparable != 'true'
+        env:
+          BASELINE: ${{ steps.baseline.outputs.sha }}
+        run: |
+          {
+            echo "<!-- wasm-benchmark-report -->"
+            echo "## Browser benchmark (WebAssembly)"
+            echo
+            echo "Not compared: the baseline $BASELINE doesn't have the SwiftSerialization trait."
+          } > "$RUNNER_TEMP/report.md"
+
+      - name: Keep the results
+        if: steps.baseline.outputs.comparable == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wasm-benchmark
+          path: |
+            ${{ runner.temp }}/report.md
+            ${{ runner.temp }}/results.json
+
+      - name: Comment the table
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          REPORT: ${{ runner.temp }}/report.md
+        with:
+          script: |
+            const fs = require("fs");
+            const marker = "<!-- wasm-benchmark-report -->";
+            const runURL = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const body = `${fs.readFileSync(process.env.REPORT, "utf8")}\n${runURL}\n`;
+            const issue_number = context.payload.pull_request.number;
+            const comments = await github.paginate(github.rest.issues.listComments, { ...context.repo, issue_number });
+            const previous = comments.find((comment) => comment.body?.startsWith(marker));
+            if (previous) {
+              await github.rest.issues.updateComment({ ...context.repo, comment_id: previous.id, body });
+            } else {
+              await github.rest.issues.createComment({ ...context.repo, issue_number, body });
+            }

@@ -3,7 +3,8 @@
 A page that reads and writes the same msgpack in the browser with swift-msgpack's `SwiftSerialization` trait, built
 with the Embedded Swift SDK as an app would be shipped, and with
 [@msgpack/msgpack](https://github.com/msgpack/msgpack-javascript) and [msgpackr](https://github.com/kriszyp/msgpackr).
-It answers whether an app gains anything by reading msgpack in Swift rather than in JavaScript.
+It answers whether an app gains anything by reading msgpack in Swift rather than in JavaScript. On a pull request, the
+workflow `wasm-benchmark.yml` times it against the base (see [On pull requests](#on-pull-requests)).
 
 msgpackr is used as `new Packr({ useRecords: false, int64AsType: "number" })`, one instance reused:
 
@@ -26,7 +27,7 @@ pnpm build && pnpm preview
 ```
 
 Open the page, keep its tab in front (a background tab is throttled) and press **Run**, or call `runBench()` (or
-`runBench(["twitter"])`) in the console. It takes about a minute. The results are in a table, in
+`runBench(["twitter"])`, or `runBench(["twitter"], ["decode wasm (inside)"])` for some columns) in the console. It takes about a minute. The results are in a table, in
 `window.benchResults`, and on the console as JSON.
 
 `WASM_OPT_ARGS="-O3 --strip-debug" pnpm build` replaces the plugin's wasm-opt arguments (`-Os --strip-debug`). The
@@ -73,3 +74,29 @@ is precise to 5 µs rather than 100 µs.
 | `encode wasm (inside)` | the write alone, in a loop in Swift, without copying the bytes out |
 | `decode js/wasm`, `encode js/wasm` | @msgpack/msgpack ÷ wasm: above 1, wasm is faster |
 | `decode msgpackr/wasm`, `encode msgpackr/wasm` | msgpackr ÷ wasm |
+
+## On pull requests
+
+`.github/workflows/wasm-benchmark.yml` runs on a pull request that changes the library (`Sources`, `Package.swift`,
+`Package.resolved`) or the benchmark, in the `swift` image with the Swift SDK for WebAssembly:
+
+1. It fetches the inputs with `scripts/fetch-inputs.sh`, with a token of a GitHub App that reads the corpora (the
+   secrets `MSGPACK_ASSETS_APP_CLIENT_ID` and `MSGPACK_ASSETS_APP_PRIVATE_KEY`).
+2. It builds the page twice: from the pull request, and from the merge base with the base branch, checked out in a
+   worktree, with `SWIFT_MSGPACK_PATH` pointing `Package.swift` at it. The page's own files are the pull request's in
+   both, so only the library differs.
+3. `scripts/compare.mjs` times `decode wasm (inside)` and `encode wasm (inside)` of every input in headless Chromium,
+   in 5 rounds. Each round opens a new page of each version in turn, starting with the other version each round, so
+   that no state of a page carries over. It writes a table of the medians, marking a difference of more than 5%.
+4. The table is commented on the pull request, and a later run updates the comment.
+
+The runners are shared machines, so the values move from run to run; the two versions are timed in the same run so
+that only their difference counts. A difference that a rerun doesn't repeat is noise. If the merge base has no
+`SwiftSerialization` trait, the comment says so instead. Pull requests from forks don't get the secrets and are skipped.
+
+To compare locally, build each version's `dist` (`SWIFT_MSGPACK_PATH=<checkout> pnpm build`, then move `dist`) and run:
+
+```sh
+pnpm exec playwright install chromium
+node scripts/compare.mjs --baseline <dist> --current <dist>
+```
