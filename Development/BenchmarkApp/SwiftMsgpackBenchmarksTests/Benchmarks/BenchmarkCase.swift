@@ -19,6 +19,9 @@ class BenchmarkCase: XCTestCase {
     }
 
     /// Measures `body`, which runs the benchmark once, run `count` times in each of the iterations.
+    ///
+    /// Choose `count` so that an iteration takes 20 to 50 ms on Xcode Cloud, whose machines are about 1.7 times as slow
+    /// as an Apple silicon Mac: shorter iterations vary by 10% and more, and longer ones make the run long.
     func measureBenchmark(repeat count: Int, _ body: () throws -> Void) {
         let options = XCTMeasureOptions()
         options.iterationCount = 10

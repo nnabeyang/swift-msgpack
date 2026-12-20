@@ -30,12 +30,12 @@ class RealWorldBenchmarks: BenchmarkCase {
         measureDecode(subject, S.AnyValue.self, lazy: Self.lazy, from: data, repeat: count)
     }
 
-    func test_canada_model_1_baseline() throws { try decodeModel(Baseline.self, "canada", repeat: 2) }
-    func test_canada_model_2_current() throws { try decodeModel(Current.self, "canada", repeat: 2) }
-    func test_citmCatalog_model_1_baseline() throws { try decodeModel(Baseline.self, "citm_catalog", repeat: 2) }
-    func test_citmCatalog_model_2_current() throws { try decodeModel(Current.self, "citm_catalog", repeat: 2) }
-    func test_twitter_anyCodable_1_baseline() throws { try decodeAny(Baseline.self, "twitter", repeat: 5) }
-    func test_twitter_anyCodable_2_current() throws { try decodeAny(Current.self, "twitter", repeat: 5) }
+    func test_canada_model_1_baseline() throws { try decodeModel(Baseline.self, "canada", repeat: 1) }
+    func test_canada_model_2_current() throws { try decodeModel(Current.self, "canada", repeat: 1) }
+    func test_citmCatalog_model_1_baseline() throws { try decodeModel(Baseline.self, "citm_catalog", repeat: 1) }
+    func test_citmCatalog_model_2_current() throws { try decodeModel(Current.self, "citm_catalog", repeat: 1) }
+    func test_twitter_anyCodable_1_baseline() throws { try decodeAny(Baseline.self, "twitter", repeat: 1) }
+    func test_twitter_anyCodable_2_current() throws { try decodeAny(Current.self, "twitter", repeat: 1) }
     func test_twitter_model_1_baseline() throws { try decodeModel(Baseline.self, "twitter", repeat: 5) }
     func test_twitter_model_2_current() throws { try decodeModel(Current.self, "twitter", repeat: 5) }
 }
@@ -57,10 +57,10 @@ final class RealWorldEncodeBenchmarks: BenchmarkCase {
         measureEncode(subject, model, repeat: count)
     }
 
-    func test_canada_1_baseline() throws { try encodeModel(Baseline.self, "canada", repeat: 2) }
-    func test_canada_2_current() throws { try encodeModel(Current.self, "canada", repeat: 2) }
-    func test_citmCatalog_1_baseline() throws { try encodeModel(Baseline.self, "citm_catalog", repeat: 2) }
-    func test_citmCatalog_2_current() throws { try encodeModel(Current.self, "citm_catalog", repeat: 2) }
+    func test_canada_1_baseline() throws { try encodeModel(Baseline.self, "canada", repeat: 1) }
+    func test_canada_2_current() throws { try encodeModel(Current.self, "canada", repeat: 1) }
+    func test_citmCatalog_1_baseline() throws { try encodeModel(Baseline.self, "citm_catalog", repeat: 1) }
+    func test_citmCatalog_2_current() throws { try encodeModel(Current.self, "citm_catalog", repeat: 1) }
     func test_twitter_1_baseline() throws { try encodeModel(Baseline.self, "twitter", repeat: 5) }
     func test_twitter_2_current() throws { try encodeModel(Current.self, "twitter", repeat: 5) }
 }

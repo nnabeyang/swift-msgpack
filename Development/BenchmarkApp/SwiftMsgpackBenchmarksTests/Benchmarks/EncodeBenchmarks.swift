@@ -32,12 +32,12 @@ final class EncodeBenchmarks: BenchmarkCase {
     func test_itemArray_0100_2_current() { encodeItems(Current.self, count: 100, repeat: 200) }
     func test_itemArray_1000_1_baseline() { encodeItems(Baseline.self, count: 1_000, repeat: 20) }
     func test_itemArray_1000_2_current() { encodeItems(Current.self, count: 1_000, repeat: 20) }
-    func test_map_0010_1_baseline() { encodeMaps(Baseline.self, count: 10, repeat: 2_000) }
-    func test_map_0010_2_current() { encodeMaps(Current.self, count: 10, repeat: 2_000) }
-    func test_map_0100_1_baseline() { encodeMaps(Baseline.self, count: 100, repeat: 200) }
-    func test_map_0100_2_current() { encodeMaps(Current.self, count: 100, repeat: 200) }
-    func test_map_1000_1_baseline() { encodeMaps(Baseline.self, count: 1_000, repeat: 20) }
-    func test_map_1000_2_current() { encodeMaps(Current.self, count: 1_000, repeat: 20) }
+    func test_map_0010_1_baseline() { encodeMaps(Baseline.self, count: 10, repeat: 4_000) }
+    func test_map_0010_2_current() { encodeMaps(Current.self, count: 10, repeat: 4_000) }
+    func test_map_0100_1_baseline() { encodeMaps(Baseline.self, count: 100, repeat: 400) }
+    func test_map_0100_2_current() { encodeMaps(Current.self, count: 100, repeat: 400) }
+    func test_map_1000_1_baseline() { encodeMaps(Baseline.self, count: 1_000, repeat: 40) }
+    func test_map_1000_2_current() { encodeMaps(Current.self, count: 1_000, repeat: 40) }
     func test_mixedPayload_1_baseline() { encodeMixed(Baseline.self) }
     func test_mixedPayload_2_current() { encodeMixed(Current.self) }
     func test_nestedMap_100x5_1_baseline() { encodeNested(Baseline.self) }

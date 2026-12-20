@@ -7,6 +7,10 @@ class DecodeBenchmarks: BenchmarkCase {
     override class var isAbstract: Bool { self == DecodeBenchmarks.self }
     class var lazy: Bool { false }
 
+    /// `.lazyScan` reads only the picked fields, about five times as fast as the eager decoder, so it runs the partial
+    /// decodes more times to keep each iteration long enough to measure.
+    private static var partialRepeat: Int { lazy ? 1_000 : 250 }
+
     private func decode<S: BenchmarkSubject, T: Decodable>(
         _ subject: S.Type, _ type: T.Type, _ fixture: FixtureID, repeat count: Int
     ) {
@@ -26,8 +30,8 @@ class DecodeBenchmarks: BenchmarkCase {
         decode(subject, S.AnyValue.self, .heterogeneousMap100, repeat: count)
     }
 
-    func test_anyCodableMap_100_1_baseline() { decodeAnyMap(Baseline.self, repeat: 200) }
-    func test_anyCodableMap_100_2_current() { decodeAnyMap(Current.self, repeat: 200) }
+    func test_anyCodableMap_100_1_baseline() { decodeAnyMap(Baseline.self, repeat: 20) }
+    func test_anyCodableMap_100_2_current() { decodeAnyMap(Current.self, repeat: 20) }
     func test_itemArray_0010_1_baseline() { decode(Baseline.self, [Item].self, .itemArray10, repeat: 2_000) }
     func test_itemArray_0010_2_current() { decode(Current.self, [Item].self, .itemArray10, repeat: 2_000) }
     func test_itemArray_0100_1_baseline() { decode(Baseline.self, [Item].self, .itemArray100, repeat: 200) }
@@ -49,22 +53,22 @@ class DecodeBenchmarks: BenchmarkCase {
         decode(Current.self, [String: [String: String]].self, .nestedMap100x5, repeat: 50)
     }
     func test_partialMap_003of1000_1_baseline() {
-        decode(Baseline.self, PartialPick<Pick3>.self, .stringMap1000, repeat: 50)
+        decode(Baseline.self, PartialPick<Pick3>.self, .stringMap1000, repeat: Self.partialRepeat)
     }
     func test_partialMap_003of1000_2_current() {
-        decode(Current.self, PartialPick<Pick3>.self, .stringMap1000, repeat: 50)
+        decode(Current.self, PartialPick<Pick3>.self, .stringMap1000, repeat: Self.partialRepeat)
     }
     func test_partialMap_030of1000_1_baseline() {
-        decode(Baseline.self, PartialPick<Pick30>.self, .stringMap1000, repeat: 50)
+        decode(Baseline.self, PartialPick<Pick30>.self, .stringMap1000, repeat: Self.partialRepeat)
     }
     func test_partialMap_030of1000_2_current() {
-        decode(Current.self, PartialPick<Pick30>.self, .stringMap1000, repeat: 50)
+        decode(Current.self, PartialPick<Pick30>.self, .stringMap1000, repeat: Self.partialRepeat)
     }
     func test_partialMap_100of1000_1_baseline() {
-        decode(Baseline.self, PartialPick<Pick100>.self, .stringMap1000, repeat: 50)
+        decode(Baseline.self, PartialPick<Pick100>.self, .stringMap1000, repeat: Self.partialRepeat)
     }
     func test_partialMap_100of1000_2_current() {
-        decode(Current.self, PartialPick<Pick100>.self, .stringMap1000, repeat: 50)
+        decode(Current.self, PartialPick<Pick100>.self, .stringMap1000, repeat: Self.partialRepeat)
     }
 }
 
