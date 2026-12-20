@@ -1,0 +1,9 @@
+{
+  "id" : "4904a2a7-7b4e-4ca7-a577-9ee6b65ddcae",
+  "targets" : [
+    {
+      "id" : "9ee881db-5d82-44e8-9968-4a720a8b2357",
+      "name" : "SwiftMsgpackBenchmarks"
+    }
+  ]
+}
