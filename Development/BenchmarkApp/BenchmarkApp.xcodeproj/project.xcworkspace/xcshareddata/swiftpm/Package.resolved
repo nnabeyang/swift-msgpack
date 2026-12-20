@@ -1,0 +1,24 @@
+{
+  "originHash" : "9408bf190f1725c965a10d0eedc5cbc68ee55bc10f24814ea2f5c8f08066655c",
+  "pins" : [
+    {
+      "identity" : "swift-serialization",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/swiftlang/swift-serialization",
+      "state" : {
+        "revision" : "24c4759cfd0a6023dfcb2406efb7bebc0563d626",
+        "version" : "0.1.1"
+      }
+    },
+    {
+      "identity" : "swift-syntax",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/swiftlang/swift-syntax",
+      "state" : {
+        "revision" : "050f1a346fbbac0ca2cfb15a95274f7bd1cf0ccf",
+        "version" : "604.0.0"
+      }
+    }
+  ],
+  "version" : 3
+}
