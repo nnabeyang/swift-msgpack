@@ -134,13 +134,6 @@ let package = Package(
 )
 ```
 
-### CocoaPods
-
-Add the following to your Podfile:
-
-```terminal
-pod 'SwiftMessagePack'
-```
 ## License
 
 swift-msgpack is published under the MIT License. See the LICENSE file for details.
