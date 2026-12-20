@@ -40,11 +40,11 @@ jobs:
       needs.changes.outputs.code == 'true'
       || github.event_name == 'push'
       || github.event_name == 'workflow_dispatch'
-    name: Test on Apple Platforms (Xcode 26.5)
-    runs-on: macOS-26
+    name: Test on Apple Platforms (Xcode 27.2)
+    runs-on: xcode-27
     timeout-minutes: 30
     env:
-      DEVELOPER_DIR: /Applications/Xcode_26.5.app
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app
     strategy:
       matrix:
         target: [iOS, macOS]
@@ -54,7 +54,7 @@ jobs:
       - name: Test platform ${{ matrix.target }}
         run: |
           if [ "${{ matrix.target }}" = "iOS" ]; then
-            DESTINATION="platform=iOS Simulator,name=iPhone 17e,OS=26.5"
+            DESTINATION="platform=iOS Simulator,name=iPhone 17e,OS=27.2"
           else
             DESTINATION="platform=macOS"
           fi
@@ -78,10 +78,8 @@ jobs:
     strategy:
       matrix:
         include:
-          - swift_version: "6.1"
-            container_image: "swift:6.1-noble"
-          - swift_version: "6.3.2"
-            container_image: "swift:6.3.2-noble"
+          - swift_version: "6.4"
+            container_image: "swift:6.4-noble"
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
