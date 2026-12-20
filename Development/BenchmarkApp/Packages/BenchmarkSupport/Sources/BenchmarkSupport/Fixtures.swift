@@ -102,8 +102,18 @@ public enum BenchmarkFixtures {
     }
 
     /// The fixture's bytes, as `Current` writes them.
+    ///
+    /// `Baseline` writes the fixture too, and its bytes are dropped. Casting a value to a protocol, as the encoders do
+    /// for each value, looks up the Swift runtime's cache of conformances, which grows as the tests run. A lookup takes
+    /// longer for a conformance that the cache got late, when it was fuller, so a version that wrote no fixture would
+    /// encode the same values up to 5% slower in the encode benchmarks, which run after the decode benchmarks.
     public static func encoded(_ id: FixtureID) throws -> Data {
-        let encoder = Current(lazy: false)
+        _ = try encoded(id, by: Baseline.self)
+        return try encoded(id, by: Current.self)
+    }
+
+    private static func encoded<S: BenchmarkSubject>(_ id: FixtureID, by _: S.Type) throws -> Data {
+        let encoder = S(lazy: false)
         switch id {
         case .stringMap10:
             return try encoder.encode(stringMap(count: 10))
@@ -120,9 +130,9 @@ public enum BenchmarkFixtures {
         case .nestedMap100x5:
             return try encoder.encode(nestedMap(outer: 100, inner: 5))
         case .mixedPayload:
-            return try encoder.encode(mixedPayload(Current.self))
+            return try encoder.encode(mixedPayload(S.self))
         case .heterogeneousMap100:
-            return try encoder.encode(heterogeneousMap(Current.self, count: 100))
+            return try encoder.encode(heterogeneousMap(S.self, count: 100))
         }
     }
 
