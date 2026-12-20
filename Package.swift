@@ -17,10 +17,29 @@ let package = Package(
         .trait(name: "SwiftSerialization", description: "MessagePack for swift-serialization, also for Embedded Swift."),
         .default(enabledTraits: ["Codable"]),
     ],
+    dependencies: [
+        // Only with the SwiftSerialization trait: users of the default trait neither fetch nor build it. 0.1.x only, as
+        // a new 0.x minor version of swift-serialization may change the API.
+        .package(
+            url: "https://github.com/swiftlang/swift-serialization",
+            .upToNextMinor(from: "0.1.0")
+        )
+    ],
     targets: [
+        // `Date` for Embedded Swift until Foundation is available there. See Sources/EmbeddedDate/EmbeddedDate.swift.
+        .target(
+            name: "EmbeddedDate",
+            exclude: ["LICENSE.md"]
+        ),
         .target(
             name: "SwiftMsgpack",
-            dependencies: []
+            dependencies: [
+                .target(name: "EmbeddedDate", condition: .when(traits: ["SwiftSerialization"])),
+                .product(name: "Serialization", package: "swift-serialization", condition: .when(traits: ["SwiftSerialization"])),
+            ],
+            swiftSettings: [
+                .enableExperimentalFeature("Lifetimes", .when(traits: ["SwiftSerialization"]))
+            ]
         ),
         .executableTarget(
             name: "example",

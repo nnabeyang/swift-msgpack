@@ -1,0 +1,305 @@
+//===----------------------------------------------------------------------===//
+//
+// This source file is part of the Swift.org open source project
+//
+// Copyright (c) 2014 - 2017 Apple Inc. and the Swift project authors
+// Licensed under Apache License v2.0 with Runtime Library Exception
+//
+// See https://swift.org/LICENSE.txt for license information
+// See https://swift.org/CONTRIBUTORS.txt for the list of Swift project authors
+//
+//===----------------------------------------------------------------------===//
+//
+// Modified by the swift-msgpack-embedded authors: a copy of
+// Sources/FoundationEssentials/Date.swift from swift-foundation
+// (https://github.com/swiftlang/swift-foundation, commit 61e149c6659456471aa3f22bc9ddb63ffbd8fdee),
+// for Embedded Swift until the toolchain ships Foundation for it. The license is in LICENSE.md next to this file.
+// - Compiled only where the real `Date` isn't available (see EmbeddedDate.swift).
+// - Removed: `compare(_:)` (needs `ComparisonResult`), `description` and `debugDescription` (formatted with
+//   `strftime`), `Codable`, `CustomReflectable`, bridging, playground support, the `package` calendar range, and
+//   `@backDeployed`.
+// - On WASI, the current time is read with `timespec_get` instead of `clock_gettime`.
+// - Not formatted by swift-format, to stay comparable with the original.
+//
+//===----------------------------------------------------------------------===//
+
+// swift-format-ignore-file
+
+#if !canImport(FoundationEssentials) && !(canImport(Foundation) && !hasFeature(Embedded))
+
+#if canImport(Darwin)
+import Darwin
+#elseif canImport(Bionic)
+@preconcurrency import Bionic
+#elseif canImport(Glibc)
+@preconcurrency import Glibc
+#elseif canImport(Musl)
+@preconcurrency import Musl
+#elseif canImport(WinSDK)
+import WinSDK
+#elseif os(WASI)
+@preconcurrency import WASILibc
+#elseif os(Emscripten)
+@preconcurrency import EmscriptenLibc
+#elseif canImport(time_h)
+import time_h
+#endif
+
+#if !FOUNDATION_FRAMEWORK
+/// A number of seconds.
+@available(macOS 10.10, iOS 8.0, watchOS 2.0, tvOS 9.0, *)
+public typealias TimeInterval = Double
+#endif // !FOUNDATION_FRAMEWORK
+/// A specific point in time, independent of any calendar or time zone.
+///
+/// A `Date` value encapsulates a single point in time, independent of any particular calendrical system or time zone. Date values represent a time interval relative to an absolute reference date.
+///
+/// The `Date` structure provides methods for comparing dates, calculating the time interval between two dates, and creating a new date from a time interval relative to another date. Use date values in conjunction with `DateFormatter` instances to create localized representations of dates and times and with `Calendar` instances to perform calendar arithmetic.
+@available(macOS 10.10, iOS 8.0, watchOS 2.0, tvOS 9.0, *)
+public struct Date : Comparable, Hashable, Equatable, Sendable {
+
+    internal var _time : TimeInterval
+
+    /// The number of seconds from 1 January 1970 to the reference date, 1 January 2001.
+    public static let timeIntervalBetween1970AndReferenceDate : TimeInterval = 978307200.0
+
+    /// The number of seconds from 1 January 1601 to the reference date, 1 January 2001.
+    internal static let timeIntervalBetween1601AndReferenceDate: TimeInterval = 12622780800.0
+
+    /// The interval between 00:00:00 UTC on 1 January 2001 and the current date and time.
+    public static var timeIntervalSinceReferenceDate : TimeInterval {
+        return Self.getCurrentAbsoluteTime()
+    }
+
+    /// Creates a date value initialized to the current date and time.
+    public init() {
+        _time = Self.getCurrentAbsoluteTime()
+    }
+
+    /// Creates a date value initialized relative to the current date and time by a given number of seconds.
+    public init(timeIntervalSinceNow: TimeInterval) {
+        self.init(timeIntervalSinceReferenceDate: timeIntervalSinceNow + Self.getCurrentAbsoluteTime())
+    }
+
+    /// Creates a date value initialized relative to 00:00:00 UTC on 1 January 1970 by a given number of seconds.
+    public init(timeIntervalSince1970: TimeInterval) {
+        self.init(timeIntervalSinceReferenceDate: timeIntervalSince1970 - Date.timeIntervalBetween1970AndReferenceDate)
+    }
+
+    /// Creates a date value initialized relative to another given date by a given number of seconds.
+    ///
+    /// - Parameters:
+    ///   - timeInterval: The number of seconds to add to `date`. A negative value means the receiver will be earlier than `date`.
+    ///   - date: The reference date.
+    public init(timeInterval: TimeInterval, since date: Date) {
+        self.init(timeIntervalSinceReferenceDate: date.timeIntervalSinceReferenceDate + timeInterval)
+    }
+
+    /// Creates a date value initialized relative to 00:00:00 UTC on 1 January 2001 by a given number of seconds.
+    public init(timeIntervalSinceReferenceDate ti: TimeInterval) {
+        _time = ti
+    }
+
+    /// The interval between the date value and 00:00:00 UTC on 1 January 2001.
+    ///
+    /// This property's value is negative if the date object is earlier than the system's absolute reference date (00:00:00 UTC on 1 January 2001).
+    public var timeIntervalSinceReferenceDate: TimeInterval {
+        return _time
+    }
+
+    /// Returns the interval between this date and another given date.
+    ///
+    /// - Parameter date: The date with which to compare this one.
+    ///
+    /// - Returns: The interval between the receiver and the `another` parameter. If the receiver is earlier than `anotherDate`, the return value is negative. If `anotherDate` is `nil`, the results are undefined.
+    ///
+    /// - SeeAlso: `timeIntervalSince1970`
+    /// - SeeAlso: `timeIntervalSinceNow`
+    /// - SeeAlso: `timeIntervalSinceReferenceDate`
+    public func timeIntervalSince(_ date: Date) -> TimeInterval {
+        return self.timeIntervalSinceReferenceDate - date.timeIntervalSinceReferenceDate
+    }
+
+    /// The time interval between the date value and the current date and time.
+    ///
+    /// If the date is earlier than the current date and time, this property's value is negative.
+    ///
+    /// - SeeAlso: `timeIntervalSince(_:)`
+    /// - SeeAlso: `timeIntervalSince1970`
+    /// - SeeAlso: `timeIntervalSinceReferenceDate`
+    public var timeIntervalSinceNow: TimeInterval {
+        return self.timeIntervalSinceReferenceDate - Self.getCurrentAbsoluteTime()
+    }
+
+    /// The interval between the date value and 00:00:00 UTC on 1 January 1970.
+    ///
+    /// This property's value is negative if the date object is earlier than 00:00:00 UTC on 1 January 1970.
+    ///
+    /// - SeeAlso: `timeIntervalSince(_:)`
+    /// - SeeAlso: `timeIntervalSinceNow`
+    /// - SeeAlso: `timeIntervalSinceReferenceDate`
+    public var timeIntervalSince1970: TimeInterval {
+        return self.timeIntervalSinceReferenceDate + Date.timeIntervalBetween1970AndReferenceDate
+    }
+
+    internal var timeIntervalSince1601: TimeInterval {
+        return self.timeIntervalSinceReferenceDate + Date.timeIntervalBetween1601AndReferenceDate
+    }
+
+    /// Creates a new date value by adding a time interval to this date.
+    ///
+    /// - Parameter timeInterval: The value to add, in seconds.
+    /// - Returns: A new date value calculated by adding a time interval to this date.
+    ///
+    /// > Warning:
+    /// > This only adjusts an absolute value. If you wish to add calendrical concepts like hours, days, months then you must use a `Calendar`. That will take into account complexities like daylight saving time, months with different numbers of days, and more.
+    public func addingTimeInterval(_ timeInterval: TimeInterval) -> Date {
+        return self + timeInterval
+    }
+
+    /// Adds a time interval to this date.
+    ///
+    /// - Parameter timeInterval: The value to add, in seconds.
+    ///
+    /// > Warning:
+    /// > This only adjusts an absolute value. If you wish to add calendrical concepts like hours, days, months then you must use a `Calendar`. That will take into account complexities like daylight saving time, months with different numbers of days, and more.
+    public mutating func addTimeInterval(_ timeInterval: TimeInterval) {
+        self += timeInterval
+    }
+
+    /// A date value representing a date in the distant future.
+    ///
+    /// The distant future is in terms of centuries.
+    public static let distantFuture = Date(timeIntervalSinceReferenceDate: 63113904000.0)
+
+    /// A date value representing a date in the distant past.
+    ///
+    /// The distant past is in terms of centuries.
+    public static let distantPast = Date(timeIntervalSinceReferenceDate: -63114076800.0)
+
+    /// Returns a date instance that represents the current date and time, at the moment of access.
+    ///
+    /// This property is equivalent to calling ``Date/init()``. If you assign this value to a variable or property, the assigned value doesn't automatically update as time passes.
+    public static var now : Date { Date() }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(_time)
+    }
+
+    /// Returns true if the two `Date` values represent the same point in time.
+    public static func ==(lhs: Date, rhs: Date) -> Bool {
+        return lhs.timeIntervalSinceReferenceDate == rhs.timeIntervalSinceReferenceDate
+    }
+
+    /// Returns true if the left hand `Date` is earlier in time than the right hand `Date`.
+    public static func <(lhs: Date, rhs: Date) -> Bool {
+        return lhs.timeIntervalSinceReferenceDate < rhs.timeIntervalSinceReferenceDate
+    }
+
+    /// Returns true if the left hand `Date` is later in time than the right hand `Date`.
+    public static func >(lhs: Date, rhs: Date) -> Bool {
+        return lhs.timeIntervalSinceReferenceDate > rhs.timeIntervalSinceReferenceDate
+    }
+  
+    /// Returns true if the left hand `Date` is earlier in time than or equal to the right hand `Date`.
+    public static func <=(lhs: Date, rhs: Date) -> Bool {
+        return lhs.timeIntervalSinceReferenceDate <= rhs.timeIntervalSinceReferenceDate
+    }
+
+    /// Returns true if the left hand `Date` is later in time than or equal to the right hand `Date`.
+    public static func >=(lhs: Date, rhs: Date) -> Bool {
+        return lhs.timeIntervalSinceReferenceDate >= rhs.timeIntervalSinceReferenceDate
+    }
+
+    /// Returns a date with a specified amount of time added to it.
+    ///
+    /// - Parameters:
+    ///   - lhs: A date.
+    ///   - rhs: A ``TimeInterval`` to add to the date.
+    /// - Returns: A date with a specified amount of time added to it.
+    public static func +(lhs: Date, rhs: TimeInterval) -> Date {
+        return Date(timeIntervalSinceReferenceDate: lhs.timeIntervalSinceReferenceDate + rhs)
+    }
+
+    /// Returns a `Date` with a specified amount of time subtracted from it.
+    public static func -(lhs: Date, rhs: TimeInterval) -> Date {
+        return Date(timeIntervalSinceReferenceDate: lhs.timeIntervalSinceReferenceDate - rhs)
+    }
+
+    /// Adds a time interval to a date.
+    ///
+    /// - Parameters:
+    ///   - lhs: A date.
+    ///   - rhs: A ``TimeInterval`` to add to the date.
+    ///
+    /// > Warning:
+    /// > This only adjusts an absolute value. If you wish to add calendrical concepts like hours, days, months then you must use a `Calendar`. This takes into account complexities like daylight saving time, months with different numbers of days, and more.
+    public static func +=(lhs: inout Date, rhs: TimeInterval) {
+        lhs = lhs + rhs
+    }
+
+    /// Subtract a `TimeInterval` from a `Date`.
+    ///
+    /// - warning: This only adjusts an absolute value. If you wish to add calendrical concepts like hours, days, months then you must use a `Calendar`. That will take into account complexities like daylight saving time, months with different numbers of days, and more.
+    public static func -=(lhs: inout Date, rhs: TimeInterval) {
+        lhs = lhs - rhs
+    }
+
+}
+
+@available(macOS 10.10, iOS 8.0, watchOS 2.0, tvOS 9.0, *)
+extension Date {
+    private static func getCurrentAbsoluteTime() -> TimeInterval {
+#if canImport(WinSDK)
+        var ft: FILETIME = FILETIME()
+        var li: ULARGE_INTEGER = ULARGE_INTEGER()
+        GetSystemTimePreciseAsFileTime(&ft)
+        li.LowPart = ft.dwLowDateTime
+        li.HighPart = ft.dwHighDateTime
+        // FILETIME represents 100-ns intervals since January 1, 1601 (UTC)
+        return TimeInterval(Double(li.QuadPart) / 10_000_000.0 - Self.timeIntervalBetween1601AndReferenceDate)
+#else
+        var ts: timespec = timespec()
+#if os(WASI)
+        // wasi-libc's CLOCK_REALTIME is a pointer macro that Swift can't import, which swift-foundation reaches
+        // through a C shim. timespec_get with TIME_UTC reads the same clock.
+        _ = timespec_get(&ts, TIME_UTC)
+#else
+        clock_gettime(CLOCK_REALTIME, &ts)
+#endif
+        var ret = TimeInterval(ts.tv_sec) - Self.timeIntervalBetween1970AndReferenceDate
+        ret += (1.0E-9 * TimeInterval(ts.tv_nsec))
+        return ret
+#endif // canImport(WinSDK)
+    }
+}
+
+@available(macOS 10.15, iOS 13.0, tvOS 13.0, watchOS 6.0, *)
+extension Date {
+    /// A type alias to define the stride of a date.
+    ///
+    /// The stride of a Date is a ``TimeInterval``.
+    public typealias Stride = TimeInterval
+
+    /// Returns the distance from this date to another date, specified as a time interval.
+    ///
+    /// - Parameter other: Another date.
+    /// - Returns: The distance from this date to the other date, as a ``TimeInterval``.
+    public func distance(to other: Date) -> TimeInterval {
+        return other.timeIntervalSinceReferenceDate - self.timeIntervalSinceReferenceDate
+    }
+    
+    /// Returns a date offset the specified time interval from this date.
+    ///
+    /// - Parameter n: The time interval offset.
+    /// - Returns: A date offset the specified time interval from this date.
+    public func advanced(by n: TimeInterval) -> Date {
+        return self + n
+    }
+}
+
+@available(macOS 13, iOS 16, tvOS 16, watchOS 9, *)
+extension Date: Strideable {
+}
+
+#endif
