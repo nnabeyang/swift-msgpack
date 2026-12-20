@@ -1,0 +1,27 @@
+{
+  "configurations" : [
+    {
+      "id" : "5B3E1A01-2F90-4000-8000-000000000021",
+      "name" : "Configuration 1",
+      "options" : {
+
+      }
+    }
+  ],
+  "defaultOptions" : {
+    "codeCoverage" : false,
+    "language" : "en",
+    "region" : "US"
+  },
+  "testTargets" : [
+    {
+      "parallelizable" : false,
+      "target" : {
+        "containerPath" : "container:BenchmarkApp.xcodeproj",
+        "identifier" : "5B3E1A012F90000000000012",
+        "name" : "SwiftMsgpackBenchmarksTests"
+      }
+    }
+  ],
+  "version" : 1
+}
