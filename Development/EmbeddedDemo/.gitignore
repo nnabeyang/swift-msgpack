@@ -1,0 +1,4 @@
+/.build
+/.build-embedded*
+/.swiftpm
+Package.resolved
