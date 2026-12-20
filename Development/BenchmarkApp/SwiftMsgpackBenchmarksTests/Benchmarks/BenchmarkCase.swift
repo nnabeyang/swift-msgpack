@@ -9,6 +9,10 @@ import XCTest
 /// versions of a benchmark are measured one after the other on the same machine. Compare a benchmark's values only
 /// with the other version's values of the same run: the machines that run the benchmarks differ.
 ///
+/// The test plan runs all the tests three times, each time in a new process, and a version's values are those of all
+/// three: a process can favor one version in a benchmark for as long as it runs, for how its memory is laid out, and the
+/// order of the tests in a process can't cancel that.
+///
 /// A subclass that only holds shared test methods returns true from `isAbstract`, so that XCTest runs its methods
 /// only in the subclasses that set what they share.
 class BenchmarkCase: XCTestCase {

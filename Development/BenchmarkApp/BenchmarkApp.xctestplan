@@ -11,7 +11,10 @@
   "defaultOptions" : {
     "codeCoverage" : false,
     "language" : "en",
-    "region" : "US"
+    "maximumTestRepetitions" : 3,
+    "region" : "US",
+    "repeatInNewRunnerProcess" : true,
+    "testRepetitionMode" : "fixedIterations"
   },
   "testTargets" : [
     {

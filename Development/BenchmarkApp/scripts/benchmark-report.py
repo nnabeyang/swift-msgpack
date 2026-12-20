@@ -7,7 +7,9 @@
 The metrics and the summary are what `xcrun xcresulttool get test-results metrics` and `... summary` print for the
 result bundle of the build. Each benchmark is a pair of tests, `<class>/test_<name>_1_baseline()` and
 `<class>/test_<name>_2_current()`, measured one after the other in the same run, so the comment compares the median
-of their clock times. Xcode Cloud's virtual machines count no CPU instructions, so the clock time is the value.
+of their clock times. The test plan runs the tests a few times, each in a new process, and the medians are of the
+iterations of all the processes: a process can favor one version for all its tests, for how the memory is laid out
+in it. Xcode Cloud's virtual machines count no CPU instructions, so the clock time is the value.
 
 The comment starts with MARKER, so that a later build can find it and update it. The script prints the comment.
 """
@@ -31,11 +33,14 @@ TEST = re.compile(r"^(?P<suite>\w+)/test_(?P<name>\w+)_(?:1_(?P<baseline>baselin
 class Measurement:
     median: float
     rsd: float
+    iterations: int
+    processes: int
 
     @staticmethod
-    def of(values: list[float]) -> Measurement:
+    def of(values: list[float], processes: int) -> Measurement:
         mean = statistics.fmean(values)
-        return Measurement(statistics.median(values), statistics.pstdev(values) / mean if mean else 0.0)
+        return Measurement(statistics.median(values), statistics.pstdev(values) / mean if mean else 0.0, len(values),
+                           processes)
 
 
 @dataclass
@@ -61,13 +66,15 @@ def compare(metrics: list[dict]) -> tuple[list[Comparison], list[str]]:
         match = TEST.match(test.get("testIdentifier", ""))
         if not match:
             continue
+        # A test has a run for each process that ran it.
+        runs = test.get("testRuns", [])
         values = [value
-                  for run in test.get("testRuns", [])
+                  for run in runs
                   for metric in run.get("metrics", []) if metric.get("identifier") == CLOCK
                   for value in metric.get("measurements", [])]
         if values:
             version = "baseline" if match["baseline"] else "current"
-            versions.setdefault((match["suite"], match["name"]), {})[version] = Measurement.of(values)
+            versions.setdefault((match["suite"], match["name"]), {})[version] = Measurement.of(values, len(runs))
 
     comparisons, unpaired = [], []
     for (suite, name), measured in sorted(versions.items()):
@@ -76,6 +83,13 @@ def compare(metrics: list[dict]) -> tuple[list[Comparison], list[str]]:
         else:
             unpaired.append(f"{suite}/{name}")
     return comparisons, unpaired
+
+
+def counts(comparisons: list[Comparison], attribute: str) -> str:
+    """The number of iterations or processes of the measurements, or its range if the benchmarks differ."""
+    numbers = sorted({getattr(measurement, attribute)
+                      for comparison in comparisons for measurement in (comparison.baseline, comparison.current)})
+    return str(numbers[0]) if len(numbers) == 1 else f"{numbers[0]} to {numbers[-1]}"
 
 
 def environment(summary: dict) -> str:
@@ -126,12 +140,16 @@ def report(metrics: list[dict], summary: dict, build: str, commit: str, baseline
     if unpaired:
         lines += ["", "These tests have no other version to compare with: "
                   + ", ".join(f"`{name}`" for name in unpaired) + "."]
-    lines += [
-        "",
-        "The values are medians of the clock time of 10 iterations, and compare only with the other version's of the"
-        " same run. When the two versions were the same code, they differed by up to about 11%, so a difference over"
-        f" {THRESHOLD:.0%} may be noise.",
-    ]
+    if comparisons:
+        processes = counts(comparisons, "processes")
+        lines += [
+            "",
+            f"The values are medians of the clock times of {counts(comparisons, 'iterations')} iterations of each"
+            f" version, in {processes} {'process' if processes == '1' else 'processes'}, and compare only with the"
+            " other version's of"
+            " the same run. When the two versions were the same code, they differed by up to about 7%, so a difference"
+            f" a little over {THRESHOLD:.0%} may be noise.",
+        ]
     return "\n".join(lines) + "\n"
 
 
