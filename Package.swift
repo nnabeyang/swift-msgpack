@@ -12,6 +12,11 @@ let package = Package(
             targets: ["SwiftMsgpack"]
         )
     ],
+    traits: [
+        .trait(name: "Codable", description: "MsgPackEncoder and MsgPackDecoder, on Codable and Foundation."),
+        .trait(name: "SwiftSerialization", description: "MessagePack for swift-serialization, also for Embedded Swift."),
+        .default(enabledTraits: ["Codable"]),
+    ],
     targets: [
         .target(
             name: "SwiftMsgpack",

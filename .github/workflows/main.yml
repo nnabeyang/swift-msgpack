@@ -85,6 +85,10 @@ jobs:
         uses: actions/checkout@v4
       - name: Run SwiftPM tests
         run: swift test
+      - name: Build with only the SwiftSerialization trait
+        run: swift build --traits SwiftSerialization
+      - name: Build with both traits
+        run: swift build --traits Codable,SwiftSerialization
 
   # Single always-running umbrella check. Set this as the only required
   # status check in branch protection so docs-only PRs (which skip the

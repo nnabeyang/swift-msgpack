@@ -1,3 +1,4 @@
+#if Codable
 import Foundation
 
 @inline(never)
@@ -202,3 +203,4 @@ extension _ConcreateCodableBox: _AnyHashableBox where Base: Encodable & Hashable
         _baseCodableKey.hash(into: &hasher)
     }
 }
+#endif

@@ -1,3 +1,4 @@
+#if Codable
 import Foundation
 
 enum MsgPackValueLiteralType {
@@ -39,7 +40,7 @@ struct MsgPackStringKey {
     let msgPackValue: MsgPackEncodedValue
 }
 
-struct MsgPackValue {
+struct MsgPackDecodedValue {
     let content: Content
     let byteRange: Range<Int>?
 
@@ -47,8 +48,8 @@ struct MsgPackValue {
         case none
         case literal(MsgPackValueLiteralType)
         case ext(Int8, Data)
-        case array([MsgPackValue])
-        case map([MsgPackValue])
+        case array([MsgPackDecodedValue])
+        case map([MsgPackDecodedValue])
         case lazyArray(LazyArrayCursor)
         case lazyMap(LazyMapCursor)
     }
@@ -59,18 +60,18 @@ struct MsgPackValue {
     }
 }
 
-extension MsgPackValue {
-    static var none: MsgPackValue { .init(content: .none) }
-    static func literal(_ lit: MsgPackValueLiteralType) -> MsgPackValue { .init(content: .literal(lit)) }
-    static func ext(_ type: Int8, _ data: Data) -> MsgPackValue { .init(content: .ext(type, data)) }
-    static func array(_ a: [MsgPackValue]) -> MsgPackValue { .init(content: .array(a)) }
-    static func map(_ a: [MsgPackValue]) -> MsgPackValue { .init(content: .map(a)) }
-    static func lazyArray(_ c: LazyArrayCursor) -> MsgPackValue { .init(content: .lazyArray(c)) }
-    static func lazyMap(_ c: LazyMapCursor) -> MsgPackValue { .init(content: .lazyMap(c)) }
+extension MsgPackDecodedValue {
+    static var none: MsgPackDecodedValue { .init(content: .none) }
+    static func literal(_ lit: MsgPackValueLiteralType) -> MsgPackDecodedValue { .init(content: .literal(lit)) }
+    static func ext(_ type: Int8, _ data: Data) -> MsgPackDecodedValue { .init(content: .ext(type, data)) }
+    static func array(_ a: [MsgPackDecodedValue]) -> MsgPackDecodedValue { .init(content: .array(a)) }
+    static func map(_ a: [MsgPackDecodedValue]) -> MsgPackDecodedValue { .init(content: .map(a)) }
+    static func lazyArray(_ c: LazyArrayCursor) -> MsgPackDecodedValue { .init(content: .lazyArray(c)) }
+    static func lazyMap(_ c: LazyMapCursor) -> MsgPackDecodedValue { .init(content: .lazyMap(c)) }
 }
 
-extension MsgPackValue {
-    func asArray() -> [MsgPackValue] {
+extension MsgPackDecodedValue {
+    func asArray() -> [MsgPackDecodedValue] {
         switch content {
         case .none:
             return []
@@ -85,7 +86,7 @@ extension MsgPackValue {
         }
     }
 
-    func asDictionary() -> [(MsgPackValue, MsgPackValue)] {
+    func asDictionary() -> [(MsgPackDecodedValue, MsgPackDecodedValue)] {
         switch content {
         case .none, .literal, .ext:
             return []
@@ -94,7 +95,7 @@ extension MsgPackValue {
                 return []
             }
             let n = a.count / 2
-            var d = [(MsgPackValue, MsgPackValue)]()
+            var d = [(MsgPackDecodedValue, MsgPackDecodedValue)]()
             d.reserveCapacity(n * 2)
             for i in 0 ..< n {
                 let key = a[i * 2]
@@ -104,7 +105,7 @@ extension MsgPackValue {
             return d
         case let .map(a):
             let n = a.count / 2
-            var d = [(MsgPackValue, MsgPackValue)]()
+            var d = [(MsgPackDecodedValue, MsgPackDecodedValue)]()
             d.reserveCapacity(n * 2)
             for i in 0 ..< n {
                 let key = a[i * 2]
@@ -118,7 +119,7 @@ extension MsgPackValue {
                 return []
             }
             let n = a.count / 2
-            var d = [(MsgPackValue, MsgPackValue)]()
+            var d = [(MsgPackDecodedValue, MsgPackDecodedValue)]()
             d.reserveCapacity(n * 2)
             for i in 0 ..< n {
                 d.append((a[i * 2], a[i * 2 + 1]))
@@ -127,7 +128,7 @@ extension MsgPackValue {
         case let .lazyMap(c):
             let a = c.entries()
             let n = a.count / 2
-            var d = [(MsgPackValue, MsgPackValue)]()
+            var d = [(MsgPackDecodedValue, MsgPackDecodedValue)]()
             d.reserveCapacity(n * 2)
             for i in 0 ..< n {
                 d.append((a[i * 2], a[i * 2 + 1]))
@@ -137,7 +138,7 @@ extension MsgPackValue {
     }
 }
 
-extension MsgPackValue {
+extension MsgPackDecodedValue {
     var debugDataTypeDescription: String {
         switch content {
         case .none:
@@ -154,7 +155,7 @@ extension MsgPackValue {
     }
 }
 
-extension MsgPackValue {
+extension MsgPackDecodedValue {
     struct Writer {
         func writeValue(_ value: MsgPackEncodedValue) -> [UInt8] {
             var bytes: [UInt8] = .init()
@@ -312,17 +313,17 @@ class MsgPackScanner {
         }
     }
 
-    func scan() -> MsgPackValue {
+    func scan() -> MsgPackDecodedValue {
         let begin = start.distance(to: ptr)
         let inner = scanInner()
         let end = start.distance(to: ptr)
         if end <= begin {
             return inner
         }
-        return MsgPackValue(content: inner.content, byteRange: begin ..< end)
+        return MsgPackDecodedValue(content: inner.content, byteRange: begin ..< end)
     }
 
-    private func scanInner() -> MsgPackValue {
+    private func scanInner() -> MsgPackDecodedValue {
         switch readOpCode() {
         case .end, .neverUsed:
             .none
@@ -349,7 +350,7 @@ class MsgPackScanner {
         }
     }
 
-    private func scanUInt(_ c: UInt8) -> MsgPackValue {
+    private func scanUInt(_ c: UInt8) -> MsgPackDecodedValue {
         .literal(.uint(_scanUInt(c)))
     }
 
@@ -373,7 +374,7 @@ class MsgPackScanner {
         return Int(truncatingIfNeeded: v)
     }
 
-    private func scanInt(_ c: UInt8) -> MsgPackValue {
+    private func scanInt(_ c: UInt8) -> MsgPackDecodedValue {
         switch c {
         case 0x80:
             .literal(.int(readInt8()))
@@ -388,21 +389,21 @@ class MsgPackScanner {
         }
     }
 
-    private func scanString(_ c: UInt8) -> MsgPackValue {
+    private func scanString(_ c: UInt8) -> MsgPackDecodedValue {
         .literal(.str(readBuffer(getLength(c))))
     }
 
-    private func scanBinary(_ c: UInt8) -> MsgPackValue {
+    private func scanBinary(_ c: UInt8) -> MsgPackDecodedValue {
         .literal(.bin(.init(buffer: readBuffer(getLength(c)))))
     }
 
-    private func scanExtension(_ c: UInt8) -> MsgPackValue {
+    private func scanExtension(_ c: UInt8) -> MsgPackDecodedValue {
         let n = getLength(c)
         let typeNo = Int8(bitPattern: readUInt8())
         return .ext(typeNo, .init(buffer: readBuffer(n)))
     }
 
-    private func scanFloat(_ c: UInt8) -> MsgPackValue {
+    private func scanFloat(_ c: UInt8) -> MsgPackDecodedValue {
         switch c {
         case 0xCA:
             .literal(.float32(.init(bitPattern: readUnaligned(as: UInt32.self).bigEndian)))
@@ -413,9 +414,9 @@ class MsgPackScanner {
         }
     }
 
-    private func scanArray(_ c: UInt8) -> MsgPackValue {
+    private func scanArray(_ c: UInt8) -> MsgPackDecodedValue {
         let n = getLength(c)
-        var a: [MsgPackValue] = []
+        var a: [MsgPackDecodedValue] = []
         a.reserveCapacity(n)
         var i = 0
         for _ in 0 ..< n {
@@ -425,9 +426,9 @@ class MsgPackScanner {
         return .array(a)
     }
 
-    private func scanMap(_ c: UInt8) -> MsgPackValue {
+    private func scanMap(_ c: UInt8) -> MsgPackDecodedValue {
         let n = getLength(c)
-        var a: [MsgPackValue] = []
+        var a: [MsgPackDecodedValue] = []
         a.reserveCapacity(n * 2)
         for _ in 0 ..< n {
             a.append(scan())
@@ -448,17 +449,17 @@ extension MsgPackScanner {
         ptr = p
     }
 
-    func scanLazy() -> MsgPackValue {
+    func scanLazy() -> MsgPackDecodedValue {
         let begin = start.distance(to: ptr)
         let inner = scanLazyInner()
         let end = start.distance(to: ptr)
         if end <= begin {
             return inner
         }
-        return MsgPackValue(content: inner.content, byteRange: begin ..< end)
+        return MsgPackDecodedValue(content: inner.content, byteRange: begin ..< end)
     }
 
-    func scanLazyInner() -> MsgPackValue {
+    func scanLazyInner() -> MsgPackDecodedValue {
         switch readOpCode() {
         case .end, .neverUsed:
             return .none
@@ -529,3 +530,4 @@ extension MsgPackScanner {
         }
     }
 }
+#endif

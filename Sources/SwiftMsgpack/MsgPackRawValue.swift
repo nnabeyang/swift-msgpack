@@ -1,3 +1,4 @@
+#if Codable
 import Foundation
 
 public struct MsgPackRawValue: Hashable, Sendable {
@@ -34,3 +35,4 @@ extension MsgPackRawValue: Codable {
             ))
     }
 }
+#endif
