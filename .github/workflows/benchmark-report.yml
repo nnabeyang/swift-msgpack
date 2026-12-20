@@ -1,0 +1,41 @@
+name: Benchmark report
+
+# Runs when a check of Xcode Cloud finishes, such as the build of the benchmarks that `/xcode-cloud` starts.
+#
+# For now, the job only writes the check, the build of Xcode Cloud and the pull requests in its summary, to see that
+# the checks of Xcode Cloud start a workflow. A workflow that runs on a check uses the file of the default branch.
+
+on:
+  check_run:
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  log:
+    name: Log the finished check of Xcode Cloud
+    if: github.event.check_run.app.slug == 'xcode-cloud'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Write the check in the summary
+        env:
+          NAME: ${{ github.event.check_run.name }}
+          CONCLUSION: ${{ github.event.check_run.conclusion }}
+          HEAD_SHA: ${{ github.event.check_run.head_sha }}
+          DETAILS_URL: ${{ github.event.check_run.details_url }}
+          PULL_REQUESTS: ${{ join(github.event.check_run.pull_requests.*.number, ', ') }}
+        run: |
+          # The link of the check is .../builds/<the ID of the build>/action/<the ID of the action>.
+          build_id=$(sed -nE 's#.*/builds/([0-9A-Fa-f-]+)/.*#\1#p' <<< "$DETAILS_URL")
+          {
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Check | $NAME |"
+            echo "| Conclusion | $CONCLUSION |"
+            echo "| Commit | $HEAD_SHA |"
+            echo "| Build | ${build_id:-not found in the link} |"
+            echo "| Pull requests | ${PULL_REQUESTS:-none} |"
+            echo
+            echo "$DETAILS_URL"
+          } | tee -a "$GITHUB_STEP_SUMMARY"

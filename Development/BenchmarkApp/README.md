@@ -16,7 +16,7 @@ Each benchmark measures two versions of swift-msgpack in the same run, one after
    Run it again whenever the baseline should change. Xcode Cloud runs it from `ci_scripts/ci_post_clone.sh`.
 2. Open `BenchmarkApp.xcodeproj`, choose the scheme `SwiftMsgpackBenchmarks` and a destination, and run the tests. The scheme tests in the Release configuration.
 
-On a pull request, the owner's comment `/xcode-cloud` starts a build of the pull request's branch on Xcode Cloud (`.github/workflows/xcode-cloud.yml`, with `scripts/start-xcode-cloud-build.py`), and the reply has the number and the ID of the build. Xcode Cloud's virtual machines don't count CPU instructions, so compare the time or the CPU time.
+On a pull request, the owner's comment `/xcode-cloud` starts a build of the pull request's branch on Xcode Cloud (`.github/workflows/xcode-cloud.yml`, with `scripts/start-xcode-cloud-build.py`), and the reply has the number and the ID of the build. `scripts/fetch-xcode-cloud-results.py <build ID> --download <directory>` saves the result bundle of the build's tests, from which `xcrun xcresulttool get test-results metrics` reads the measurements. Xcode Cloud's virtual machines don't count CPU instructions, so compare the time or the CPU time.
 
 The inputs come from two places: the real-world corpora are the binary target `MsgPackBenchmarkCorpora` of `Packages/BenchmarkAssets`, and the synthetic fixtures are made by `Packages/BenchmarkSupport`.
 
