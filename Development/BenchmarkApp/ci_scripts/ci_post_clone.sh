@@ -56,3 +56,6 @@ fi
     echo "machine api.github.com login x-access-token password ${GH_TOKEN}"
 } > "$HOME/.netrc"
 chmod 600 "$HOME/.netrc"
+
+# --- 5. Extract the version that the benchmarks compare with ---
+"$(dirname "$0")/../scripts/prepare-baseline.sh"

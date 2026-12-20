@@ -1,5 +1,6 @@
 // swift-format-ignore-file
-// Copied unchanged from swift-serialization's Benchmarks/Benchmarks/JSON/CatalogCommon.swift (0.1.0, a2d09835c5b49f0e9ef8232d29ed11c8b853b716).
+// Copied from swift-serialization's Benchmarks/Benchmarks/JSON/CatalogCommon.swift (0.1.0, a2d09835c5b49f0e9ef8232d29ed11c8b853b716).
+// Changed only to drop the `default` of SeatArea's switch, which can't be reached and made the compiler warn.
 
 //===----------------------------------------------------------------------===//
 //
@@ -237,7 +238,6 @@ extension Catalog.Performance.SeatArea: CommonDeserializable {
             switch field {
             case .areaId: areaId = try structDeserializer.nextValue().deserialize(UInt64.self)
             case .blockIds: blockIds = try structDeserializer.nextValue().deserialize([UInt64].self)
-            default: try structDeserializer.nextValue().skip()
             }
         }
         try structDeserializer.finish()

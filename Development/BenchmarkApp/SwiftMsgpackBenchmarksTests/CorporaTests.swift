@@ -1,6 +1,6 @@
+import BenchmarkSupport
 import Foundation
 import MsgPackBenchmarkCorpora
-import SwiftMsgpack
 import Testing
 
 /// Checks that the inputs of the benchmarks, which the binary target MsgPackBenchmarkCorpora downloads from a release
@@ -12,7 +12,7 @@ struct CorporaTests {
         let data = try Data(contentsOf: url)
         #expect(!data.isEmpty)
         // The whole file is one value of MessagePack.
-        _ = try MsgPackDecoder().decode(AnyCodable.self, from: data)
+        _ = try Current(lazy: false).decode(Current.AnyValue.self, from: data)
     }
 
     @Test func bundleHasTheLicenseOfTheData() {

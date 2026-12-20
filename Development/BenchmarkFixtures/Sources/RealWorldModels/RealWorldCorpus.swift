@@ -12,6 +12,9 @@ public struct RealWorldCorpus: Sendable {
     public let msgpack: @Sendable (_ json: Data) throws -> Data
     /// Throws unless swift-msgpack reads `msgpack` as the value that `JSONDecoder` reads from `json`.
     public let check: @Sendable (_ json: Data, _ msgpack: Data) throws -> Void
+    /// Reads `msgpack` into the model with `codec`. The value is the model, so that a benchmark can write it again
+    /// with `codec.encode(_:)` or compare it with `encodesAsSameJSON(_:_:)`.
+    public let read: @Sendable (_ codec: any MsgPackCodec, _ msgpack: Data) throws -> any Encodable
 
     public static let all: [RealWorldCorpus] = [
         corpus("twitter", Twitter.self),
@@ -33,16 +36,19 @@ private func corpus<T: Codable>(_ name: String, _: T.Type) -> RealWorldCorpus {
         check: { json, msgpack in
             let expected = try JSONDecoder().decode(T.self, from: json)
             let read = try MsgPackDecoder().decode(T.self, from: msgpack)
-            guard try same(read, expected) else {
+            guard try encodesAsSameJSON(read, expected) else {
                 throw RealWorldCorpusMismatch(description: "\(name): swift-msgpack reads the msgpack as another value")
             }
+        },
+        read: { codec, msgpack in
+            try codec.decode(T.self, from: msgpack)
         }
     )
 }
 
 /// Whether two values are the same, compared as JSON with sorted keys: Twitter isn't Equatable, and the order of a
 /// dictionary's pairs isn't fixed.
-private func same<T: Encodable>(_ a: T, _ b: T) throws -> Bool {
+public func encodesAsSameJSON(_ a: some Encodable, _ b: some Encodable) throws -> Bool {
     let encoder = JSONEncoder()
     encoder.outputFormatting = .sortedKeys
     return try encoder.encode(a) == encoder.encode(b)

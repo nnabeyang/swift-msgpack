@@ -14,6 +14,7 @@
     { "path": "BenchmarkApp.xctestplan" },
     { "path": "../.." },
     { "path": "Packages/BenchmarkAssets" },
+    { "path": "Packages/BenchmarkSupport" },
     { "kind": "folder", "path": "SwiftMsgpackBenchmarks", "target-membership": [ "SwiftMsgpackBenchmarks" ] },
     { "kind": "folder", "path": "SwiftMsgpackBenchmarksTests", "target-membership": [ "SwiftMsgpackBenchmarksTests" ] },
     {
@@ -35,15 +36,6 @@
         "compile-sources",
         "frameworks",
         "resources",
-      ],
-      "package-product-members": [
-        {
-          "product-name": "BenchmarkAssets",
-          "build-phase": { "build-phase": "frameworks" },
-        }, {
-          "product-name": "SwiftMsgpack",
-          "build-phase": { "build-phase": "frameworks" },
-        },
       ],
       "build-settings": {
         "CODE_SIGN_STYLE": "Automatic",
@@ -100,7 +92,7 @@
           "product-name": "BenchmarkAssets",
           "build-phase": { "build-phase": "frameworks" },
         }, {
-          "product-name": "SwiftMsgpack",
+          "product-name": "BenchmarkSupport",
           "build-phase": { "build-phase": "frameworks" },
         },
       ],

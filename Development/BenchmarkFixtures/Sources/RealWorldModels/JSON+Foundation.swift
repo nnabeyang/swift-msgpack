@@ -1,5 +1,6 @@
 // swift-format-ignore-file
-// Copied unchanged from swift-serialization's Benchmarks/Benchmarks/JSON/JSON+Foundation.swift (0.1.0, a2d09835c5b49f0e9ef8232d29ed11c8b853b716).
+// Copied from swift-serialization's Benchmarks/Benchmarks/JSON/JSON+Foundation.swift (0.1.0, a2d09835c5b49f0e9ef8232d29ed11c8b853b716).
+// Changed only to mark the conformances of Data and Date @retroactive, which silences the compiler's warnings.
 
 //===----------------------------------------------------------------------===//
 //
@@ -65,26 +66,26 @@ extension JSONSerializer {
     }
 }
 
-extension Data: JSONDeserializable {
+extension Data: @retroactive JSONDeserializable {
     public static func deserialize<D: JSONDeserializerProtocol & ~Copyable & ~Escapable>(from deserializer: consuming D) throws(DeserializationError) -> Self {
         try deserializer.deserializeBytes(Visitor())
     }
 }
 
-extension Date: JSONDeserializable {
+extension Date: @retroactive JSONDeserializable {
     public static func deserialize(from deserializer: consuming some (JSONDeserializerProtocol & ~Copyable & ~Escapable)) throws(DeserializationError) -> Self {
         let interval = try deserializer.deserialize(TimeInterval.self)
         return .init(timeIntervalSinceReferenceDate: interval)
     }
 }
 
-extension Data: JSONSerializable {
+extension Data: @retroactive JSONSerializable {
     public func serialize(to serializer: consuming some JSONSerializerProtocol & ~Copyable & ~Escapable) throws(SerializationError) {
         try serializer.serializeBytes(self.bytes)
     }
 }
 
-extension Date: JSONSerializable {
+extension Date: @retroactive JSONSerializable {
     public func serialize(to serializer: consuming some JSONSerializerProtocol & ~Copyable & ~Escapable) throws(SerializationError) {
         try serializer.serialize(self.timeIntervalSinceReferenceDate)
     }
@@ -92,14 +93,14 @@ extension Date: JSONSerializable {
 
 // MARK: CommonRoundTrip Adoption
 
-extension Date: CommonDeserializable {
+extension Date: @retroactive CommonDeserializable {
     public static func deserialize(from deserializer: consuming some (CommonDeserializer & ~Copyable & ~Escapable)) throws(DeserializationError) -> Self {
         let interval = try deserializer.deserialize(TimeInterval.self)
         return .init(timeIntervalSinceReferenceDate: interval)
     }
 }
 
-extension Data: CommonDeserializable {
+extension Data: @retroactive CommonDeserializable {
     struct Visitor: DeserializationBytesVisitor {
         typealias DeserializedValue = Data
         func visitBytes(_ span: RawSpan) throws(DeserializationError) -> DeserializedValue {
@@ -114,13 +115,13 @@ extension Data: CommonDeserializable {
     }
 }
 
-extension Date: CommonSerializable {
+extension Date: @retroactive CommonSerializable {
     public func serialize(to serializer: consuming some CommonSerializer & ~Copyable & ~Escapable) throws(SerializationError) {
         try serializer.serialize(self.timeIntervalSinceReferenceDate)
     }
 }
 
-extension Data: CommonSerializable {
+extension Data: @retroactive CommonSerializable {
     public func serialize(to serializer: consuming some CommonSerializer & ~Copyable & ~Escapable) throws(SerializationError) {
         try serializer.serializeBytes(self.bytes)
     }
