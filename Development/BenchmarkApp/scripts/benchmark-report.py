@@ -12,8 +12,9 @@ iterations of all the processes: a process can favor one version for all its tes
 in it. Xcode Cloud's virtual machines count no CPU instructions, so the clock time is the value.
 
 The working tree's SwiftSerialization trait, which the baseline doesn't have, is measured by
-`SerializationDecodeBenchmarks/test_<name>_3_serialization()` and `..._4_serializationFields()`. A second table compares
-them with `LazyDecodeBenchmarks/test_<name>_2_current()` of the same run, which repeats the decode as many times.
+`SerializationDecodeBenchmarks/test_<name>_<n>_<variant>()`, such as `test_map_1000_3_serialization()`, where `<n>` orders
+the variants of a benchmark. A second table compares each variant with `LazyDecodeBenchmarks/test_<name>_2_current()` of
+the same run, which repeats the decode as many times, in a column of its own.
 
 The comment starts with MARKER, so that a later build can find it and update it. The script prints the comment.
 """
@@ -33,8 +34,7 @@ CLOCK = "com.apple.dt.XCTMetric_Clock.time.monotonic"
 TEST = re.compile(r"^(?P<suite>\w+)/test_(?P<name>\w+)_(?:1_(?P<baseline>baseline)|2_current)\(\)$")
 LAZY_SUITE = "LazyDecodeBenchmarks"
 SERIALIZATION_SUITE = "SerializationDecodeBenchmarks"
-SERIALIZATION_TEST = re.compile(
-    rf"^{SERIALIZATION_SUITE}/test_(?P<name>\w+)_(?:3_(?P<serialization>serialization)|4_(?P<fields>serializationFields))\(\)$")
+SERIALIZATION_TEST = re.compile(rf"^{SERIALIZATION_SUITE}/test_(?P<name>\w+)_(?P<order>\d+)_(?P<variant>[A-Za-z]+)\(\)$")
 
 
 @dataclass
@@ -71,8 +71,8 @@ class Comparison:
 class SerializationComparison:
     name: str
     lazy: Measurement
-    serialization: Measurement | None
-    fields: Measurement | None
+    # The measurement of each variant, by its name; a benchmark need not have every variant.
+    variants: dict[str, Measurement]
 
 
 def clock_times(test: dict) -> tuple[list[float], int]:
@@ -107,20 +107,23 @@ def compare(metrics: list[dict]) -> tuple[list[Comparison], list[str]]:
     return comparisons, unpaired
 
 
-def compare_serialization(metrics: list[dict], comparisons: list[Comparison]) -> list[SerializationComparison]:
-    """The benchmarks of the SwiftSerialization trait, each with the working tree's `.lazyScan` of the same name."""
+def compare_serialization(metrics: list[dict],
+                          comparisons: list[Comparison]) -> tuple[list[str], list[SerializationComparison]]:
+    """The variants of the SwiftSerialization trait's benchmarks in the order of their numbers, and the benchmarks,
+    each with the working tree's `.lazyScan` of the same name."""
     lazy = {comparison.name: comparison.current for comparison in comparisons if comparison.suite == LAZY_SUITE}
     measured: dict[str, dict[str, Measurement]] = {}
+    orders: dict[str, int] = {}
     for test in metrics:
         match = SERIALIZATION_TEST.match(test.get("testIdentifier", ""))
-        if not match:
+        if not match or match["name"] not in lazy:
             continue
         values, processes = clock_times(test)
         if values:
-            variant = "serialization" if match["serialization"] else "fields"
-            measured.setdefault(match["name"], {})[variant] = Measurement.of(values, processes)
-    return [SerializationComparison(name, lazy[name], variants.get("serialization"), variants.get("fields"))
-            for name, variants in sorted(measured.items()) if name in lazy]
+            measured.setdefault(match["name"], {})[match["variant"]] = Measurement.of(values, processes)
+            orders.setdefault(match["variant"], int(match["order"]))
+    variants = sorted(orders, key=lambda variant: (orders[variant], variant))
+    return variants, [SerializationComparison(name, lazy[name], measured[name]) for name in sorted(measured)]
 
 
 def counts(comparisons: list[Comparison], attribute: str) -> str:
@@ -166,14 +169,14 @@ def ratio_text(measurement: Measurement | None, lazy: Measurement) -> tuple[str,
     return f"{measurement.median * 1000:.2f}", f"**{text}**" if ratio < 1 else text
 
 
-def serialization_table(comparisons: list[SerializationComparison]) -> list[str]:
-    lines = ["| Benchmark | `.lazyScan` (ms) | Serialization (ms) | ÷ lazy | Fields (ms) | ÷ lazy |",
-             "|---|---:|---:|---:|---:|---:|"]
+def serialization_table(variants: list[str], comparisons: list[SerializationComparison]) -> list[str]:
+    lines = ["| Benchmark | `.lazyScan` (ms) | " + " | ".join(f"`{variant}` (ms) | ÷ lazy" for variant in variants) + " |",
+             "|---|---:|" + "---:|---:|" * len(variants)]
     for comparison in comparisons:
-        serialization, serialization_ratio = ratio_text(comparison.serialization, comparison.lazy)
-        fields, fields_ratio = ratio_text(comparison.fields, comparison.lazy)
-        lines.append(f"| `{comparison.name}` | {comparison.lazy.median * 1000:.2f} | {serialization}"
-                     f" | {serialization_ratio} | {fields} | {fields_ratio} |")
+        cells = [f"`{comparison.name}`", f"{comparison.lazy.median * 1000:.2f}"]
+        for variant in variants:
+            cells += ratio_text(comparison.variants.get(variant), comparison.lazy)
+        lines.append("| " + " | ".join(cells) + " |")
     return lines
 
 
@@ -197,17 +200,17 @@ def report(metrics: list[dict], summary: dict, build: str, commit: str, baseline
         lines.append(f"No benchmark of {len(comparisons)} changed by more than {THRESHOLD:.0%}.")
     if comparisons:
         lines += ["", "<details><summary>All benchmarks</summary>", ""] + table(comparisons) + ["", "</details>"]
-    serialization = compare_serialization(metrics, comparisons)
+    variants, serialization = compare_serialization(metrics, comparisons)
     if serialization:
         lines += [
             "",
             "<details><summary>The SwiftSerialization trait</summary>",
             "",
-            "This pull request's SwiftSerialization trait and `MsgPackDecoder` with `.lazyScan`, in the same run."
-            " Serialization reads the keys as `String`s and Fields matches them as bytes; below 1, the trait is"
-            " faster.",
+            "This pull request's SwiftSerialization trait and `MsgPackDecoder` with `.lazyScan`, in the same run: a column"
+            " for each variant of `SerializationDecodeBenchmarks`, which says what the variants read. Below 1, the"
+            " trait is faster.",
             "",
-        ] + serialization_table(serialization) + ["", "</details>"]
+        ] + serialization_table(variants, serialization) + ["", "</details>"]
     if unpaired:
         lines += ["", "These tests have no other version to compare with: "
                   + ", ".join(f"`{name}`" for name in unpaired) + "."]

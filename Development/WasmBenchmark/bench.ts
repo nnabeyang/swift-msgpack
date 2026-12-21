@@ -40,6 +40,12 @@ const inputs = [
   "partial-map-fields-3-of-1000",
   "partial-map-fields-30-of-1000",
   "partial-map-fields-100-of-1000",
+  "partial-map-stop-3-of-1000",
+  "partial-map-stop-30-of-1000",
+  "partial-map-stop-100-of-1000",
+  "partial-map-fields-stop-3-of-1000",
+  "partial-map-fields-stop-30-of-1000",
+  "partial-map-fields-stop-100-of-1000",
 ];
 
 /**

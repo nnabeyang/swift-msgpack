@@ -49,6 +49,8 @@ struct FixtureTests {
             let picked = try codec.decode(PartialPick<Count>.self, from: map).entries
             #expect(try deserializeWithSerialization(SerializationPartialPick<Count>.self, from: map).entries == picked)
             #expect(try deserializeWithSerialization(SerializationPartialPickFields<Count>.self, from: map).entries == picked)
+            #expect(try deserializeWithSerialization(SerializationPartialPickStop<Count>.self, from: map).entries == picked)
+            #expect(try deserializeWithSerialization(SerializationPartialPickFieldsStop<Count>.self, from: map).entries == picked)
         }
         try expectPicks(Pick3.self)
         try expectPicks(Pick30.self)
