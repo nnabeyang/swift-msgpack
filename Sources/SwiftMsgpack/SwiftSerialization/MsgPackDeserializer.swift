@@ -482,7 +482,21 @@ public struct MsgPackScanningDeserializer: CommonDeserializer, ~Copyable, ~Escap
     /// Reads `T`, an extension if `T` is `MsgPackExtension`, or the bytes of a value if it's `MsgPackRawValue`: the
     /// counterpart of `MsgPackDirectSerializer.serialize(_:)` for generic `CommonSerializable` values. A `MsgPackValue` that is an
     /// extension is read here too, since `deserializeAny` can't hand one to a visitor.
+    ///
+    /// Inlinable, so that the caller's module specializes `T.deserialize(from:)` for this deserializer. Otherwise a type
+    /// of the app, such as a `@CommonDeserializable` struct, runs its generic code, which calls each method of the
+    /// deserializers through a witness table: that took over half the time of reading the fields of a map.
+    @inlinable
     public consuming func deserialize<T: CommonDeserializable>(_: T.Type) throws(DeserializationError) -> T {
+        if T.self == MsgPackExtension.self || T.self == MsgPackRawValue.self || T.self == MsgPackValue.self {
+            return try deserializeCarrier(T.self)
+        }
+        return try T.deserialize(from: self)
+    }
+
+    /// `deserialize(_:)` for the types that carry what only msgpack has.
+    @usableFromInline
+    consuming func deserializeCarrier<T: CommonDeserializable>(_: T.Type) throws(DeserializationError) -> T {
         if T.self == MsgPackExtension.self {
             // T is MsgPackExtension, so these casts don't change the type.
             return unsafeBitCast(try readExtension(), to: T.self)
