@@ -27,3 +27,5 @@ The inputs come from two places: the real-world corpora are the binary target `M
 - `SwiftMsgpackBenchmarksTests/*Tests.swift` check the inputs with Swift Testing: the fingerprints of the fixtures, and that both versions read and write them.
 
 The benchmarks use only the API that both versions have. A benchmark of a new API can come once the API is on `main`.
+
+The exception is `SerializationDecodeBenchmarks`, which measures the working tree's SwiftSerialization trait (only `Current` is built with it). Its tests, `test_<name>_3_serialization` and `test_<name>_4_serializationFields`, aren't pairs of versions: they repeat the decode as many times as `LazyDecodeBenchmarks/test_<name>_2_current`, and the comment of `scripts/benchmark-report.py` compares them with it in a second table. `_4_serializationFields` matches the keys of the map as bytes, as the fields of a `@CommonDeserializable` struct are matched, rather than as `String`s.
