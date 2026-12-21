@@ -31,6 +31,30 @@ struct FixtureTests {
         try decodePickedFields(Baseline(lazy: lazy))
     }
 
+    /// The SwiftSerialization trait, which `SerializationDecodeBenchmarks` measures, reads what `Current` reads.
+    @Test
+    func serializationReadsWhatCurrentReads() throws {
+        let codec = Current(lazy: false)
+        for fixture in [FixtureID.stringMap10, .stringMap100, .stringMap1000] {
+            let data = try BenchmarkFixtures.encoded(fixture)
+            #expect(try deserializeWithSerialization([String: String].self, from: data) == codec.decode([String: String].self, from: data))
+        }
+        let nested = try BenchmarkFixtures.encoded(.nestedMap100x5)
+        #expect(
+            try deserializeWithSerialization([String: [String: String]].self, from: nested)
+                == codec.decode([String: [String: String]].self, from: nested))
+
+        let map = try BenchmarkFixtures.encoded(.stringMap1000)
+        func expectPicks<Count: PickCount>(_: Count.Type) throws {
+            let picked = try codec.decode(PartialPick<Count>.self, from: map).entries
+            #expect(try deserializeWithSerialization(SerializationPartialPick<Count>.self, from: map).entries == picked)
+            #expect(try deserializeWithSerialization(SerializationPartialPickFields<Count>.self, from: map).entries == picked)
+        }
+        try expectPicks(Pick3.self)
+        try expectPicks(Pick30.self)
+        try expectPicks(Pick100.self)
+    }
+
     private func roundTripFixtures<S: BenchmarkSubject>(_ codec: S) throws {
         for size in [10, 100, 1_000] {
             let mapData = try codec.encode(BenchmarkFixtures.stringMap(count: size))

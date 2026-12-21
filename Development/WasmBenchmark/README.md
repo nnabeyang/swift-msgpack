@@ -42,6 +42,11 @@ Swift code is compiled with `-O` either way.
 | `any-map-100`, `twitter-any` | `MsgPackValue` | untyped, as @msgpack/msgpack reads; `twitter-any` reads `twitter.msgpack` |
 | `twitter` | `Twitter` | swift-serialization's model without Codable and JSON, with the macros (`Sources/Bench/Twitter.swift`) |
 | `canada` | `CoordinateFormat` | swift-serialization's model without Codable and JSON, with the macros |
+| `partial-map-{3,30,100}-of-1000` | `PartialPick` | only the values of `key_0` to `key_<n - 1>` of `map-1000`, the other pairs skipped, the keys compared as `String`s |
+| `partial-map-fields-{3,30,100}-of-1000` | `PartialPickFields` | the same, the keys matched as bytes, as the fields of a `@CommonDeserializable` struct are |
+
+The partial-map inputs are only read: they have no encode columns, and Swift's check is that the values read are
+those of `map-1000`. @msgpack/msgpack and msgpackr, which can't read part of a map, read all of `map-1000` for them.
 
 Before timing an input, the page checks that what Swift reads, writes and reads back is the same value. For `twitter`
 and `canada`, it also reads what Swift writes and the input with @msgpack/msgpack and compares them (a key whose value
