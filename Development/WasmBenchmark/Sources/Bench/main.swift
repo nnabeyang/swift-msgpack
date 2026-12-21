@@ -67,9 +67,13 @@ export("prepare") { arguments in
     lookup(arguments[0]).prepare(copyBytes(arguments[1]))
     return .undefined
 }
+// encodes(id): whether the input is written too, rather than only read.
+export("encodes") { arguments in
+    .boolean(lookup(arguments[0]).encode != nil)
+}
 // encodeLoop(id, n): writes the kept value n times; returns the milliseconds.
 export("encodeLoop") { arguments in
-    let encode = lookup(arguments[0]).encode
+    let encode = lookup(arguments[0]).encode!
     let count = Int(arguments[1].number!)
     let start = now()
     for _ in 0 ..< count {
@@ -79,9 +83,10 @@ export("encodeLoop") { arguments in
 }
 // encodeOnce(id): writes the kept value into a new Uint8Array and returns it.
 export("encodeOnce") { arguments in
-    .object(lookup(arguments[0]).encodeToJS())
+    .object(lookup(arguments[0]).encodeToJS!())
 }
-// check(id, bytes): null if the bytes read, write and read back as the same value; otherwise what went wrong.
+// check(id, bytes): null if the bytes read, write and read back as the same value (for an input that is only read, if
+// the value read is right); otherwise what went wrong.
 export("check") { arguments in
     if let problem = lookup(arguments[0]).check(copyBytes(arguments[1])) {
         return .string(problem)

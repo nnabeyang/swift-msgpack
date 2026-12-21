@@ -8,11 +8,13 @@ struct Case {
     let decode: ([UInt8]) -> Void
     /// Reads the bytes and keeps the value, for `encode`.
     let prepare: ([UInt8]) -> Void
-    /// Writes the kept value once, without copying the bytes out; returns their count.
-    let encode: () -> Int
-    /// Writes the kept value into a new `Uint8Array`.
-    let encodeToJS: () -> JSObject
-    /// Reads the bytes, writes the value and reads it back; returns what went wrong, or nil.
+    /// Writes the kept value once, without copying the bytes out; returns their count. Nil for an input that is only
+    /// read.
+    let encode: (() -> Int)?
+    /// Writes the kept value into a new `Uint8Array`. Nil for an input that is only read.
+    let encodeToJS: (() -> JSObject)?
+    /// Reads the bytes, writes the value and reads it back; returns what went wrong, or nil. For an input that is only
+    /// read, checks what was read.
     let check: ([UInt8]) -> String?
 }
 
@@ -63,6 +65,43 @@ func makeCase<T: CommonSerializable & CommonDeserializable & Equatable>(_: T.Typ
     )
 }
 
+/// A case that only reads `T`, such as part of a map; `check` returns what is wrong with the value read, or nil.
+func makeDecodeCase<T: CommonDeserializable>(_: T.Type, check: @escaping (T) -> String?) -> Case {
+    func read(_ bytes: [UInt8]) throws(DeserializationError) -> T {
+        try MsgPackDeserializer().deserialize(T.self, from: bytes.span.bytes)
+    }
+    return Case(
+        decode: { bytes in sink(try! read(bytes)) },
+        prepare: { _ in },
+        encode: nil,
+        encodeToJS: nil,
+        check: { bytes in
+            do throws(DeserializationError) {
+                return check(try read(bytes))
+            } catch {
+                return "can't read: \(error)"
+            }
+        }
+    )
+}
+
+/// Checks that `entries` are `key_0` to `key_<count - 1>` of map-1000, each with its value.
+func checkPicked(_ entries: [String: String], count: Int) -> String? {
+    guard entries.count == count else {
+        return "read \(entries.count) entries rather than \(count)"
+    }
+    for index in 0 ..< count where entries["key_\(index)"] != "value_\(index)" {
+        return "key_\(index) has another value"
+    }
+    return nil
+}
+
+func makePickCase<Count: PickCount>(_: Count.Type, fields: Bool) -> Case {
+    fields
+        ? makeDecodeCase(PartialPickFields<Count>.self) { checkPicked($0.entries, count: Count.count) }
+        : makeDecodeCase(PartialPick<Count>.self) { checkPicked($0.entries, count: Count.count) }
+}
+
 /// The inputs and their names: the files ExportFixtures writes, and `message`, which the page writes with
 /// @msgpack/msgpack. The page refers to them by their index.
 let cases: [(name: String, case: Case)] = [
@@ -78,4 +117,11 @@ let cases: [(name: String, case: Case)] = [
     ("twitter", makeCase(Twitter.self)),
     ("twitter-any", makeCase(MsgPackValue.self)),
     ("canada", makeCase(CoordinateFormat.self)),
+    // Only read: part of map-1000, the keys compared as `String`s or, with `fields`, as bytes.
+    ("partial-map-3-of-1000", makePickCase(Pick3.self, fields: false)),
+    ("partial-map-30-of-1000", makePickCase(Pick30.self, fields: false)),
+    ("partial-map-100-of-1000", makePickCase(Pick100.self, fields: false)),
+    ("partial-map-fields-3-of-1000", makePickCase(Pick3.self, fields: true)),
+    ("partial-map-fields-30-of-1000", makePickCase(Pick30.self, fields: true)),
+    ("partial-map-fields-100-of-1000", makePickCase(Pick100.self, fields: true)),
 ]

@@ -119,6 +119,10 @@ let changed = 0;
 for (const input of inputs) {
   for (const column of columns) {
     const key = `${column} warm`;
+    // An input that is only read, such as partial-map, has no encode columns.
+    if (results[input].current.some((row) => row[key] === undefined)) {
+      continue;
+    }
     const baseline = median(results[input].baseline.map((row) => row[key]));
     const current = median(results[input].current.map((row) => row[key]));
     const diff = current / baseline - 1;

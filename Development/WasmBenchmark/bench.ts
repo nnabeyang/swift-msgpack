@@ -16,6 +16,8 @@ interface SwiftBench {
   prepare(id: number, bytes: Uint8Array): void;
   encodeLoop(id: number, n: number): number;
   encodeOnce(id: number): Uint8Array;
+  /** Whether the input is written too; an input that isn't is only read. */
+  encodes(id: number): boolean;
   check(id: number, bytes: Uint8Array): string | null;
 }
 
@@ -32,10 +34,22 @@ const inputs = [
   "twitter",
   "twitter-any",
   "canada",
+  "partial-map-3-of-1000",
+  "partial-map-30-of-1000",
+  "partial-map-100-of-1000",
+  "partial-map-fields-3-of-1000",
+  "partial-map-fields-30-of-1000",
+  "partial-map-fields-100-of-1000",
 ];
 
-/** Inputs whose file has another name than the input. */
-const files: Record<string, string> = { "twitter-any": "twitter" };
+/**
+ * Inputs whose file has another name than the input. The partial-map inputs are part of map-1000, which Swift reads
+ * only some keys of; JavaScript, which has no way to read part of a map, reads all of it.
+ */
+const files: Record<string, string> = {
+  "twitter-any": "twitter",
+  ...Object.fromEntries(inputs.filter((name) => name.startsWith("partial-map-")).map((name) => [name, "map-1000"])),
+};
 
 /**
  * Inputs read as a model that may leave out what it doesn't know: the macros skip unknown keys, so a misspelled field
@@ -147,8 +161,10 @@ function sameValue(a: unknown, b: unknown): boolean {
 type Row = Record<string, number | string>;
 
 function render(rows: Row[]) {
-  const columns = Object.keys(rows[0] ?? {});
-  const format = (value: number | string) => typeof value === "number" ? (Number.isInteger(value) ? String(value) : value.toFixed(value < 10 ? 2 : 1)) : value;
+  // The columns of the row that has the most, in its order: an input that is only read has no encode columns.
+  const columns = Object.keys(rows.reduce((most, row) => (Object.keys(row).length > Object.keys(most).length ? row : most), {}));
+  const format = (value: number | string | undefined) =>
+    value === undefined ? "—" : typeof value === "number" ? (Number.isInteger(value) ? String(value) : value.toFixed(value < 10 ? 2 : 1)) : value;
   document.querySelector("#results")!.innerHTML =
     `<table><tr>${columns.map((c) => `<th>${c}</th>`).join("")}</tr>` +
     rows.map((row) => `<tr>${columns.map((c) => `<td>${format(row[c])}</td>`).join("")}</tr>`).join("") +
@@ -170,9 +186,10 @@ async function run(swift: SwiftBench, inputBytes: Map<string, Uint8Array>, only?
     if (problem !== null) {
       throw new Error(`${name}: ${problem}`);
     }
+    const encodes = swift.encodes(id);
     const object = decoder.decode(bytes);
     swift.prepare(id, bytes);
-    if (comparedInJS.includes(name) && !sameValue(decoder.decode(swift.encodeOnce(id)), object)) {
+    if (encodes && comparedInJS.includes(name) && !sameValue(decoder.decode(swift.encodeOnce(id)), object)) {
       throw new Error(`${name}: what Swift writes is another value than the input in JavaScript`);
     }
     // msgpackr reads the input as @msgpack/msgpack does, and writes what both @msgpack/msgpack and Swift read.
@@ -189,7 +206,7 @@ async function run(swift: SwiftBench, inputBytes: Map<string, Uint8Array>, only?
       throw new Error(`${name}: what msgpackr writes: ${packedProblem}`);
     }
 
-    const timings: [string, (n: number) => number][] = [
+    const timings: [string, (n: number) => number][] = ([
       ["decode js", loop(() => decoder.decode(bytes))],
       ["decode msgpackr", loop(() => packr.unpack(bytes))],
       ["decode wasm", loop(() => swift.decodeOnce(id, bytes))],
@@ -200,7 +217,7 @@ async function run(swift: SwiftBench, inputBytes: Map<string, Uint8Array>, only?
       ["encode msgpackr", loop(() => packr.pack(packrObject))],
       ["encode wasm", loop(() => swift.encodeOnce(id))],
       ["encode wasm (inside)", (n) => swift.encodeLoop(id, n)],
-    ];
+    ] as [string, (n: number) => number][]).filter(([label]) => encodes || !label.startsWith("encode"));
     const row: Row = { input: name, bytes: bytes.length };
     for (const [label, timed] of timings.filter(([label]) => columns?.includes(label) ?? true)) {
       status.textContent = `${name}: ${label}`;
@@ -210,9 +227,13 @@ async function run(swift: SwiftBench, inputBytes: Map<string, Uint8Array>, only?
     }
     if (columns === undefined) {
       row["decode js/wasm"] = (row["decode js warm"] as number) / (row["decode wasm warm"] as number);
-      row["encode js/wasm"] = (row["encode js warm"] as number) / (row["encode wasm warm"] as number);
+      if (encodes) {
+        row["encode js/wasm"] = (row["encode js warm"] as number) / (row["encode wasm warm"] as number);
+      }
       row["decode msgpackr/wasm"] = (row["decode msgpackr warm"] as number) / (row["decode wasm warm"] as number);
-      row["encode msgpackr/wasm"] = (row["encode msgpackr warm"] as number) / (row["encode wasm warm"] as number);
+      if (encodes) {
+        row["encode msgpackr/wasm"] = (row["encode msgpackr warm"] as number) / (row["encode wasm warm"] as number);
+      }
     }
     rows.push(row);
     render(rows);
