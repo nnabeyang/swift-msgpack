@@ -162,31 +162,89 @@ public struct MsgPackScanningDeserializer: CommonDeserializer, ~Copyable, ~Escap
     /// Skips a value without recursion, so even values nested as deep as allowed use no stack. The arrays and maps
     /// inside it still count against the maximum depth, so that skipping and reading accept the same input.
     mutating func skipValue() throws(DeserializationError) {
-        // The number of values left in each array or map being skipped, innermost last.
-        var levels: [Int] = []
-        repeat {
-            if !levels.isEmpty {
-                levels[levels.count - 1] -= 1
-            }
-            let byte = try readByte()
+        try skipValues(1)
+    }
+
+    /// Skips `count` values in a row, such as the pairs of a map that weren't read, as `skipValue()` does each.
+    ///
+    /// The position is kept in a local variable rather than in the shared state, and a value that isn't an array or a
+    /// map is skipped without the stack of `skipContainer(_:at:)`: going through the state and the stack for each value
+    /// took most of the time of skipping the pairs of a map. Not inlined, which kept the loops that read arrays of
+    /// numbers in wasm a tenth faster.
+    @inline(never)
+    mutating func skipValues(_ count: Int) throws(DeserializationError) {
+        var offset = state.value.offset
+        var left = count
+        while left > 0 {
+            left -= 1
+            let byte = try Self.load(UInt8.self, from: bytes, at: offset)
+            offset += 1
             switch byte {
             case 0x00 ... 0x7F, 0xE0 ... 0xFF, 0xC0, 0xC2, 0xC3:
                 break
+            case 0xA0 ... 0xBF:
+                offset = try Self.advance(Int(byte & 0x1F), in: bytes, from: offset)
+            case 0xCC ... 0xD3:
+                // uint 8/16/32/64 and int 8/16/32/64: 1, 2, 4 or 8 bytes.
+                offset = try Self.advance(1 << Int((byte - 0xCC) & 0x03), in: bytes, from: offset)
+            case 0xCA:
+                offset = try Self.advance(4, in: bytes, from: offset)
+            case 0xCB:
+                offset = try Self.advance(8, in: bytes, from: offset)
+            case 0xD4 ... 0xD8:
+                // fixext 1/2/4/8/16: the type and 1, 2, 4, 8 or 16 bytes of data.
+                offset = try Self.advance(1 + 1 << Int(byte - 0xD4), in: bytes, from: offset)
+            case 0xD9, 0xC4, 0xC7:
+                // str 8, bin 8 and ext 8, whose length is a byte; ext also has its type.
+                let length = Int(try Self.load(UInt8.self, from: bytes, at: offset))
+                offset = try Self.advance(length + (byte == 0xC7 ? 1 : 0), in: bytes, from: offset + 1)
+            case 0xC1:
+                throw Self.error(for: byte, expected: "a value")
+            default:
+                offset = try skipContainer(byte, at: offset)
+            }
+        }
+        state.value.offset = offset
+    }
+
+    /// Skips the value whose first byte, `byte`, is at `offset - 1`: an array, a map, or a string, binary data or an
+    /// extension with a length of 2 or 4 bytes. Returns where it ends. Out of line, so that `skipValues(_:)` stays small.
+    @inline(never)
+    private mutating func skipContainer(_ byte: UInt8, at start: Int) throws(DeserializationError) -> Int {
+        state.value.offset = start
+        let depth = state.value.depth
+        let maximumDepth = state.value.maximumDepth
+        // The arrays and maps being skipped that are still open, and the number of values left in each: `left` for the
+        // innermost, `outer` for the others, innermost last.
+        var open = 0
+        var left = 0
+        var outer: [Int] = []
+        var byte = byte
+        while true {
+            switch byte {
             case 0x80 ... 0x8F, 0xDE, 0xDF:
                 // Each pair takes at least two bytes, which also keeps `count * 2` from overflowing.
                 let count = try readLength(byte)
                 guard count <= (bytes.byteCount - state.value.offset) / 2 else {
                     throw .valueNotFound(expected: "\(count) pairs", message: "Unexpected end of data")
                 }
-                try Self.checkDepth(state.value.depth + levels.count + 1, maximum: state.value.maximumDepth)
+                try Self.checkDepth(depth + open + 1, maximum: maximumDepth)
                 if count > 0 {
-                    levels.append(count * 2)
+                    if open > 0 {
+                        outer.append(left)
+                    }
+                    open += 1
+                    left = count * 2
                 }
             case 0x90 ... 0x9F, 0xDC, 0xDD:
                 let count = try readLength(byte)
-                try Self.checkDepth(state.value.depth + levels.count + 1, maximum: state.value.maximumDepth)
+                try Self.checkDepth(depth + open + 1, maximum: maximumDepth)
                 if count > 0 {
-                    levels.append(count)
+                    if open > 0 {
+                        outer.append(left)
+                    }
+                    open += 1
+                    left = count
                 }
             case 0xA0 ... 0xBF, 0xD9 ... 0xDB, 0xC4 ... 0xC6:
                 _ = try readBytes(try readLength(byte))
@@ -204,14 +262,45 @@ public struct MsgPackScanningDeserializer: CommonDeserializer, ~Copyable, ~Escap
                 // ext 8/16/32: the length, the type and the data.
                 let length = try readLength(byte)
                 _ = try readBytes(1 + length)
+            case 0x00 ... 0x7F, 0xE0 ... 0xFF, 0xC0, 0xC2, 0xC3:
+                break
             default:
                 // Only 0xC1, which is never used.
                 throw Self.error(for: byte, expected: "a value")
             }
-            while levels.last == 0 {
-                levels.removeLast()
+            // Close the arrays and maps whose last value this was.
+            while open > 0, left == 0 {
+                open -= 1
+                if open > 0 {
+                    left = outer.removeLast()
+                }
             }
-        } while !levels.isEmpty
+            guard open > 0 else {
+                return state.value.offset
+            }
+            left -= 1
+            byte = try readByte()
+        }
+    }
+
+    /// The `T` at `offset` of `bytes`, most significant byte first.
+    @inline(__always)
+    private static func load<T: FixedWidthInteger & BitwiseCopyable>(
+        _: T.Type, from bytes: RawSpan, at offset: Int
+    ) throws(DeserializationError) -> T {
+        guard MemoryLayout<T>.size <= bytes.byteCount - offset else {
+            throw MemoryLayout<T>.size == 1 ? endOfData() : endOfData(MemoryLayout<T>.size)
+        }
+        return T(bigEndian: bytes.unsafeLoadUnaligned(fromUncheckedByteOffset: offset, as: T.self))
+    }
+
+    /// `offset` moved past `count` bytes of `bytes`.
+    @inline(__always)
+    private static func advance(_ count: Int, in bytes: RawSpan, from offset: Int) throws(DeserializationError) -> Int {
+        guard count <= bytes.byteCount - offset else {
+            throw endOfData(count)
+        }
+        return offset + count
     }
 
     /// Skips a value that a container handed out a deserializer for but that wasn't deserialized: out of line, since
@@ -718,9 +807,7 @@ public struct MsgPackArrayDeserializer: CommonArrayDeserializer, ~Copyable, ~Esc
     private static func skip(
         _ count: Int, with deserializer: inout MsgPackScanningDeserializer
     ) throws(DeserializationError) {
-        for _ in 0 ..< count {
-            try deserializer.skipValue()
-        }
+        try deserializer.skipValues(count)
     }
 }
 
@@ -912,9 +999,12 @@ public struct MsgPackMapDeserializer: CommonStructDeserializer, CommonDictionary
 
     /// Skips the pairs not read yet, keys included, byte by byte: a key needn't be a string.
     public consuming func finish() throws(DeserializationError) {
-        while try advanceToNextKey() {
-            try inner.skipValue()
-            pending = .key
+        try settleAfterPreviousPair()
+        if remaining > 0 {
+            // The keys and values in a row, as twice `remaining` values, which could overflow on 32-bit platforms.
+            try inner.skipValues(remaining)
+            try inner.skipValues(remaining)
+            remaining = 0
         }
         inner.state.value.depth = nestingDepth - 1
     }
