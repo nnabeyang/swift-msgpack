@@ -45,7 +45,7 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 60
     env:
-      DEVELOPER_DIR: /Applications/Xcode_27.2.app
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app
 
     steps:
       - name: Find the pull request
@@ -125,6 +125,7 @@ jobs:
         working-directory: Development/BenchmarkApp
         run: |
           set -o pipefail
+          xcodebuild -version
           # The runner has no certificates, and the tests on macOS run with an ad-hoc signature. The machine is thrown
           # away after the job, so skip the validation of the macros and plugins, as ci_scripts does on Xcode Cloud.
           xcodebuild test -project BenchmarkApp.xcodeproj -scheme SwiftMsgpackBenchmarks -destination 'platform=macOS' \
