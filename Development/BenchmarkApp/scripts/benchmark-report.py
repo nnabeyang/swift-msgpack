@@ -2,21 +2,22 @@
 """Writes the comment of a pull request that compares the two versions that a build of the benchmarks measured.
 
     Development/BenchmarkApp/scripts/benchmark-report.py --metrics <metrics.json> --summary <summary.json> \\
-        --build <number> --commit <commit> --baseline <commit> --details-url <URL>
+        --build <number> --commit <commit> --baseline <commit> --details-url <URL> [--runner github-actions]
 
 The metrics and the summary are what `xcrun xcresulttool get test-results metrics` and `... summary` print for the
 result bundle of the build. Each benchmark is a pair of tests, `<class>/test_<name>_1_baseline()` and
 `<class>/test_<name>_2_current()`, measured one after the other in the same run, so the comment compares the median
 of their clock times. The test plan runs the tests a few times, each in a new process, and the medians are of the
 iterations of all the processes: a process can favor one version for all its tests, for how the memory is laid out
-in it. Xcode Cloud's virtual machines count no CPU instructions, so the clock time is the value.
+in it. Virtual machines, such as Xcode Cloud's, count no CPU instructions, so the clock time is the value.
 
 The working tree's SwiftSerialization trait, which the baseline doesn't have, is measured by
 `SerializationDecodeBenchmarks/test_<name>_<n>_<variant>()`, such as `test_map_1000_3_serialization()`, where `<n>` orders
 the variants of a benchmark. A second table compares each variant with `LazyDecodeBenchmarks/test_<name>_2_current()` of
 the same run, which repeats the decode as many times, in a column of its own.
 
-The comment starts with MARKER, so that a later build can find it and update it. The script prints the comment.
+The comment starts with a marker of its runner (MARKERS), so that a later build on the same runner can find it and
+update it, while the builds of Xcode Cloud and of GitHub Actions keep a comment each. The script prints the comment.
 """
 
 from __future__ import annotations
@@ -28,7 +29,9 @@ import statistics
 import sys
 from dataclasses import dataclass
 
-MARKER = "<!-- benchmark-report -->"
+# The runners that build the benchmarks: their names in the comment, and the markers that their comments start with.
+RUNNERS = {"xcode-cloud": "Xcode Cloud", "github-actions": "GitHub Actions"}
+MARKERS = {"xcode-cloud": "<!-- benchmark-report -->", "github-actions": "<!-- benchmark-report github-actions -->"}
 THRESHOLD = 0.05
 CLOCK = "com.apple.dt.XCTMetric_Clock.time.monotonic"
 TEST = re.compile(r"^(?P<suite>\w+)/test_(?P<name>\w+)_(?:1_(?P<baseline>baseline)|2_current)\(\)$")
@@ -180,14 +183,17 @@ def serialization_table(variants: list[str], comparisons: list[SerializationComp
     return lines
 
 
-def report(metrics: list[dict], summary: dict, build: str, commit: str, baseline: str, details_url: str) -> str:
+def report(
+    metrics: list[dict], summary: dict, build: str, commit: str, baseline: str, details_url: str,
+    runner: str = "xcode-cloud",
+) -> str:
     comparisons, unpaired = compare(metrics)
     notable = [comparison for comparison in comparisons if comparison.notable]
     lines = [
-        MARKER,
+        MARKERS[runner],
         "## Benchmarks",
         "",
-        f"[Build {build}]({details_url}) of Xcode Cloud measured {commit[:8]} (this pull request) and"
+        f"[Build {build}]({details_url}) of {RUNNERS[runner]} measured {commit[:8]} (this pull request) and"
         f" {baseline[:8]} (the baseline) in the same run, on {environment(summary)}.",
         "",
     ]
@@ -235,6 +241,7 @@ def main() -> int:
     parser.add_argument("--commit", required=True, help="the commit of the pull request that the build measured")
     parser.add_argument("--baseline", required=True, help="the commit of the baseline that the build measured")
     parser.add_argument("--details-url", required=True, help="the link of the build")
+    parser.add_argument("--runner", choices=sorted(RUNNERS), default="xcode-cloud", help="what built the benchmarks")
     arguments = parser.parse_args()
 
     try:
@@ -246,7 +253,7 @@ def main() -> int:
         print(error, file=sys.stderr)
         return 1
     sys.stdout.write(report(metrics, summary, arguments.build, arguments.commit, arguments.baseline,
-                            arguments.details_url))
+                            arguments.details_url, arguments.runner))
     return 0
 
 
