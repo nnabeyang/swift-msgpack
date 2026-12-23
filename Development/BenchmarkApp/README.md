@@ -22,6 +22,12 @@ The owner's comment `/benchmarks` runs them on GitHub Actions instead (`.github/
 
 The inputs come from two places: the real-world corpora are the binary target `MsgPackBenchmarkCorpora` of `Packages/BenchmarkAssets`, and the synthetic fixtures are made by `Packages/BenchmarkSupport`.
 
+## Testing the library
+
+The project also has the scheme `SwiftMsgpackTests`, which runs the library's own tests (`Tests/SwiftMsgpackTests`) on macOS and the iOS Simulator. It is here because Xcode Cloud needs a project and can't build a package alone. A workflow of Xcode Cloud apart from the benchmarks' runs it for pull requests to `main`; GitHub Actions runs the tests on Linux only.
+
+The check of Xcode Cloud isn't required for merging, because a pull request that doesn't start a build would wait for it forever. Look at its result before merging. Xcode Cloud doesn't build pull requests from forks, so run the tests of those locally.
+
 ## Layout
 
 - `Packages/BenchmarkSupport` links both versions. `scripts/prepare-baseline.sh` writes the baseline as a package whose only target, `SwiftMsgpackBaseline`, is the baseline's `Sources/SwiftMsgpack`, with the baseline's platforms. It refuses a baseline whose `Package.swift` has settings, which that package doesn't carry. `BenchmarkSubject` hides which version a benchmark runs, and `Current.swift` and `Baseline.swift` are the same but for the import.
