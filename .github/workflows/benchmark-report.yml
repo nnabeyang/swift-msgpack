@@ -4,6 +4,9 @@ name: Benchmark report
 # table that compares the two versions the build measured on the pull requests of its commit. A later build updates
 # the comment, which starts with `<!-- benchmark-report -->`.
 #
+# Other workflows of Xcode Cloud have checks too, so the name of the check tells the benchmarks' builds apart. It is
+# `<product> | <workflow> | <action>`: renaming the workflow `Default` in Xcode Cloud requires updating it here.
+#
 # A workflow that runs on a check uses the file of the default branch, and the secrets of the repository. Xcode Cloud
 # builds only branches of this repository, so the checks are of commits here.
 
@@ -20,6 +23,7 @@ jobs:
     name: Comment the benchmarks
     if: >-
       github.event.check_run.app.slug == 'xcode-cloud'
+      && startsWith(github.event.check_run.name, 'SwiftMsgpackBenchmarks | Default | ')
       && github.event.check_run.pull_requests[0] != null
     # The result bundles are written by Xcode 27, which the images of macOS 26 don't have.
     runs-on: xcode-27
