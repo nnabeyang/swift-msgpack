@@ -118,6 +118,13 @@ struct StructurePathTests {
         t(in: "81cfffffffffffffffffc1", type: MsgPackValue.self, path: "18446744073709551615")
     }
 
+    @Test func deserializeErrorsUnderKeysAfterSkippedPairs() {
+        // {1: 2, "X" (as str 8): "a", "Y": 2}: the pair with an integer key is skipped before the key "X".
+        t(in: "830102d90158a161a15902", type: Pair<Int8>.self, path: "X")
+        // [{-1: [1], "X": 1, "Y": "a"}]
+        t(in: "9183ff9101a15801a159a161", type: [Pair<Int8>].self, path: "[0].Y")
+    }
+
     @Test func deserializeErrorsOutsideContainers() {
         t(in: "a161", type: Int8.self, path: "")
         t(in: "0101", type: Int8.self, path: "")

@@ -236,6 +236,19 @@ struct DeserializeTests {
         t(in: "81a16101", type: Empty.self, out: Empty())
     }
 
+    @Test func deserializeStructSkipsTruncatedUnknownFields() {
+        // {"X": 0x12, "Y": 0x34, "Z": <a value cut short>}: skipping "Z" runs past the end. The values are the formats
+        // that skipping handles without its stack, and some it doesn't.
+        for value in ["", "a3616", "cd00", "cb000000", "d6ff0000", "d9", "d90561", "c4", "c70201", "da00", "dc0001", "81a1"] {
+            t(in: "83a15812a15934a15a" + value, type: Pair<UInt8>.self, error: .valueNotFound)
+        }
+        // {"X": 0x12, "Y": 0x34} and then two pairs that the map says it has but doesn't, which finish() skips.
+        t(in: "84a15812a15934", type: Pair<UInt8>.self, error: .valueNotFound)
+        // 0xc1, which is never used, can't be skipped either.
+        t(in: "83a15812a15934a15ac1", type: Pair<UInt8>.self, error: .dataCorrupted)
+        t(in: "83a15812a15934a15a91c1", type: Pair<UInt8>.self, error: .dataCorrupted)
+    }
+
     @Test func deserializeInvalidStruct() {
         // "Y" is missing.
         t(in: "81a15812", type: Pair<UInt8>.self, error: .dataCorrupted)

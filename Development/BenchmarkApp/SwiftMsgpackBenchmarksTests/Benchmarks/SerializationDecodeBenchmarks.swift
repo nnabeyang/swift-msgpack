@@ -8,7 +8,8 @@ import XCTest
 /// Its benchmarks aren't pairs of versions: `test_<name>_3_serialization` and `test_<name>_4_serializationFields` are
 /// compared with `test_<name>_2_current` of `EagerDecodeBenchmarks` and `LazyDecodeBenchmarks` in the same run.
 /// `_4_serializationFields` matches the keys as bytes rather than as `String`s, as the fields of a
-/// `@CommonDeserializable` struct are matched.
+/// `@CommonDeserializable` struct are matched. `_5_serializationStop` and `_6_serializationFieldsStop` are those two that
+/// stop reading keys once they have all they want and let `finish()` skip the rest, as `.lazyScan` stops looking.
 final class SerializationDecodeBenchmarks: BenchmarkCase {
     private func decode<T: CommonDeserializable>(_ type: T.Type, _ fixture: FixtureID, repeat count: Int) {
         do {
@@ -33,16 +34,34 @@ final class SerializationDecodeBenchmarks: BenchmarkCase {
     func test_partialMap_003of1000_4_serializationFields() {
         decode(SerializationPartialPickFields<Pick3>.self, .stringMap1000, repeat: 1_000)
     }
+    func test_partialMap_003of1000_5_serializationStop() {
+        decode(SerializationPartialPickStop<Pick3>.self, .stringMap1000, repeat: 1_000)
+    }
+    func test_partialMap_003of1000_6_serializationFieldsStop() {
+        decode(SerializationPartialPickFieldsStop<Pick3>.self, .stringMap1000, repeat: 1_000)
+    }
     func test_partialMap_030of1000_3_serialization() {
         decode(SerializationPartialPick<Pick30>.self, .stringMap1000, repeat: 1_000)
     }
     func test_partialMap_030of1000_4_serializationFields() {
         decode(SerializationPartialPickFields<Pick30>.self, .stringMap1000, repeat: 1_000)
     }
+    func test_partialMap_030of1000_5_serializationStop() {
+        decode(SerializationPartialPickStop<Pick30>.self, .stringMap1000, repeat: 1_000)
+    }
+    func test_partialMap_030of1000_6_serializationFieldsStop() {
+        decode(SerializationPartialPickFieldsStop<Pick30>.self, .stringMap1000, repeat: 1_000)
+    }
     func test_partialMap_100of1000_3_serialization() {
         decode(SerializationPartialPick<Pick100>.self, .stringMap1000, repeat: 1_000)
     }
     func test_partialMap_100of1000_4_serializationFields() {
         decode(SerializationPartialPickFields<Pick100>.self, .stringMap1000, repeat: 1_000)
+    }
+    func test_partialMap_100of1000_5_serializationStop() {
+        decode(SerializationPartialPickStop<Pick100>.self, .stringMap1000, repeat: 1_000)
+    }
+    func test_partialMap_100of1000_6_serializationFieldsStop() {
+        decode(SerializationPartialPickFieldsStop<Pick100>.self, .stringMap1000, repeat: 1_000)
     }
 }

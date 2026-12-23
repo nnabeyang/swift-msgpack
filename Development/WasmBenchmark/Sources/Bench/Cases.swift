@@ -96,10 +96,15 @@ func checkPicked(_ entries: [String: String], count: Int) -> String? {
     return nil
 }
 
-func makePickCase<Count: PickCount>(_: Count.Type, fields: Bool) -> Case {
-    fields
-        ? makeDecodeCase(PartialPickFields<Count>.self) { checkPicked($0.entries, count: Count.count) }
-        : makeDecodeCase(PartialPick<Count>.self) { checkPicked($0.entries, count: Count.count) }
+/// A partial-map case: the keys compared as `String`s or, with `fields`, as bytes; with `stop`, the keys after the
+/// last one wanted are skipped by `finish()`.
+func makePickCase<Count: PickCount>(_: Count.Type, fields: Bool, stop: Bool = false) -> Case {
+    switch (fields, stop) {
+    case (false, false): makeDecodeCase(PartialPick<Count>.self) { checkPicked($0.entries, count: Count.count) }
+    case (true, false): makeDecodeCase(PartialPickFields<Count>.self) { checkPicked($0.entries, count: Count.count) }
+    case (false, true): makeDecodeCase(PartialPickStop<Count>.self) { checkPicked($0.entries, count: Count.count) }
+    case (true, true): makeDecodeCase(PartialPickFieldsStop<Count>.self) { checkPicked($0.entries, count: Count.count) }
+    }
 }
 
 /// The inputs and their names: the files ExportFixtures writes, and `message`, which the page writes with
@@ -124,4 +129,11 @@ let cases: [(name: String, case: Case)] = [
     ("partial-map-fields-3-of-1000", makePickCase(Pick3.self, fields: true)),
     ("partial-map-fields-30-of-1000", makePickCase(Pick30.self, fields: true)),
     ("partial-map-fields-100-of-1000", makePickCase(Pick100.self, fields: true)),
+    // The same, but they stop reading keys once they have all they want.
+    ("partial-map-stop-3-of-1000", makePickCase(Pick3.self, fields: false, stop: true)),
+    ("partial-map-stop-30-of-1000", makePickCase(Pick30.self, fields: false, stop: true)),
+    ("partial-map-stop-100-of-1000", makePickCase(Pick100.self, fields: false, stop: true)),
+    ("partial-map-fields-stop-3-of-1000", makePickCase(Pick3.self, fields: true, stop: true)),
+    ("partial-map-fields-stop-30-of-1000", makePickCase(Pick30.self, fields: true, stop: true)),
+    ("partial-map-fields-stop-100-of-1000", makePickCase(Pick100.self, fields: true, stop: true)),
 ]

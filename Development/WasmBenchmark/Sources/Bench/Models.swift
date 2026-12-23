@@ -149,6 +149,56 @@ struct PartialPickFields<Count: PickCount>: CommonDeserializable {
     }
 }
 
+/// `PartialPick` that stops reading keys once it has all it wants and lets `finish()` skip the rest.
+struct PartialPickStop<Count: PickCount>: CommonDeserializable {
+    let entries: [String: String]
+
+    static func deserialize(from deserializer: consuming some CommonDeserializer & ~Copyable & ~Escapable) throws(DeserializationError) -> Self {
+        var wanted = Set<String>(minimumCapacity: Count.count)
+        for index in 0 ..< Count.count {
+            wanted.insert("key_\(index)")
+        }
+        var values: [String: String] = [:]
+        values.reserveCapacity(Count.count)
+        var map = try deserializer.beginDictionary()
+        while values.count < Count.count, let key = try map.nextKey() {
+            if wanted.contains(key) {
+                values[key] = try map.nextValue().deserialize(String.self)
+            } else {
+                try map.nextValue().skip()
+            }
+        }
+        try map.finish()
+        guard values.count == Count.count else {
+            throw .dataCorrupted(message: "Missing keys")
+        }
+        return PartialPickStop(entries: values)
+    }
+}
+
+/// `PartialPickFields` that stops reading keys once it has all it wants and lets `finish()` skip the rest.
+struct PartialPickFieldsStop<Count: PickCount>: CommonDeserializable {
+    let entries: [String: String]
+
+    static func deserialize(from deserializer: consuming some CommonDeserializer & ~Copyable & ~Escapable) throws(DeserializationError) -> Self {
+        var values: [String: String] = [:]
+        values.reserveCapacity(Count.count)
+        var fields = try deserializer.beginStruct()
+        while values.count < Count.count, let field = try fields.nextField(PickIndex.self) {
+            if 0 ..< Count.count ~= field.index {
+                values["key_\(field.index)"] = try fields.nextValue().deserialize(String.self)
+            } else {
+                try fields.nextValue().skip()
+            }
+        }
+        try fields.finish()
+        guard values.count == Count.count else {
+            throw .dataCorrupted(message: "Missing keys")
+        }
+        return PartialPickFieldsStop(entries: values)
+    }
+}
+
 /// The key `key_<index>` of a map, read from its bytes without making a `String`.
 struct PickIndex: DeserializationField {
     /// The number in the key, or -1 if the key isn't `key_<number>`.
