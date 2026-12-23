@@ -40,11 +40,12 @@ jobs:
       needs.changes.outputs.code == 'true'
       || github.event_name == 'push'
       || github.event_name == 'workflow_dispatch'
-    name: Test on Apple Platforms (Xcode 27.3)
-    runs-on: xcode-27
+    name: Test on Apple Platforms (Xcode 26.6)
+    # Not xcode-27: its jobs often get no runner, and these tests are required.
+    runs-on: macOS-26
     timeout-minutes: 30
     env:
-      DEVELOPER_DIR: /Applications/Xcode_27.3.app
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app
     strategy:
       matrix:
         target: [iOS, macOS]
@@ -55,8 +56,8 @@ jobs:
         run: |
           set -o pipefail
           if [ "${{ matrix.target }}" = "iOS" ]; then
-            # The image has no simulator runtime of iOS 27.3.
-            DESTINATION="platform=iOS Simulator,name=iPhone 17e,OS=27.2"
+            # Xcode 26.6 has the simulator runtime of iOS 26.5.
+            DESTINATION="platform=iOS Simulator,name=iPhone 17e,OS=26.5"
           else
             DESTINATION="platform=macOS"
           fi
