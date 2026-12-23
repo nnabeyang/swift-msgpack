@@ -34,9 +34,9 @@ The inputs come from two places: the real-world corpora are the binary target `M
 
 ## Testing the library
 
-The project also has the scheme `SwiftMsgpackTests`, which runs the library's own tests (`Tests/SwiftMsgpackTests`) on macOS and the iOS Simulator. It tests in the Debug configuration, because the tests use `@testable import`. It is here because Xcode Cloud tests an app and can't build a package alone, so the scheme builds the app too, and its test plan of the same name has the package's tests. The workflow `Tests` of Xcode Cloud runs it on macOS.
+The project also has the scheme `SwiftMsgpackTests`, which runs the library's own tests, those of the SwiftSerialization trait too, on macOS and the iOS Simulator. It tests in the Debug configuration, because the tests use `@testable import`. It is here because Xcode Cloud tests an app and can't build a package alone, so the scheme builds the app too, and its test plan of the same name has the package's tests. The workflow `Tests` of Xcode Cloud runs it on macOS.
 
-`.github/workflows/xcode-cloud.yml` starts `Tests` once, when a pull request to `main` that changes `Sources`, `Tests` or `Package.swift` is opened. A later push doesn't start it: the owner's comment `/tests` does.
+`.github/workflows/xcode-cloud.yml` starts `Tests` once, when a pull request that changes `Sources`, `Tests` or `Package.swift` is opened. A later push doesn't start it: the owner's comment `/tests` does.
 
 GitHub Actions runs the tests of a pull request on Linux only, while GitHub's macOS runners are short. Starting `.github/workflows/main.yml` by hand, with `gh workflow run main.yml --ref <branch>`, runs them on iOS and macOS too. Run the tests on iOS that way or locally when an `@available` changes and before a release.
 

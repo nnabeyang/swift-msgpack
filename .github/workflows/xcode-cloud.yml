@@ -1,7 +1,7 @@
 name: Xcode Cloud
 
 # Starts the library's tests on macOS on Xcode Cloud for a pull request (see Development/BenchmarkApp/README.md):
-# - Opening a pull request to `main` that changes the library or its tests starts them once. Later pushes don't, to
+# - Opening a pull request that changes the library or its tests starts them once. Later pushes don't, to
 #   keep the use of Xcode Cloud low.
 # - The comment `/tests` starts them again.
 #
@@ -16,7 +16,6 @@ on:
     types: [created]
   pull_request:
     types: [opened]
-    branches: ["main"]
 
 permissions:
   issues: write
