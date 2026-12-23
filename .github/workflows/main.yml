@@ -1,5 +1,8 @@
 name: Swift Package Tests
 
+# The tests on Apple platforms run on Xcode Cloud (see Development/BenchmarkApp/README.md), because the jobs that need
+# GitHub's macOS runners often get none and are canceled.
+
 on:
   push:
     branches: ["main"]
@@ -34,37 +37,6 @@ jobs:
               - '.swiftformat'
               - 'format.sh'
 
-  test-apple-platforms:
-    needs: changes
-    if: >-
-      needs.changes.outputs.code == 'true'
-      || github.event_name == 'push'
-      || github.event_name == 'workflow_dispatch'
-    name: Test on Apple Platforms (Xcode 26.5)
-    runs-on: macOS-26
-    timeout-minutes: 30
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_26.5.app
-    strategy:
-      matrix:
-        target: [iOS, macOS]
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-      - name: Test platform ${{ matrix.target }}
-        run: |
-          if [ "${{ matrix.target }}" = "iOS" ]; then
-            DESTINATION="platform=iOS Simulator,name=iPhone 17e,OS=26.5"
-          else
-            DESTINATION="platform=macOS"
-          fi
-
-          echo "Using destination: $DESTINATION"
-          xcodebuild clean test \
-            -scheme swift-msgpack-Package \
-            -destination "$DESTINATION" \
-            | xcpretty
-
   test-linux:
     needs: changes
     if: >-
@@ -94,19 +66,15 @@ jobs:
   # branch protection in the GitHub UI.
   ci-required:
     name: CI Required
-    needs: [test-apple-platforms, test-linux]
+    needs: [test-linux]
     if: always()
     runs-on: ubuntu-latest
     steps:
       - name: Verify required jobs did not fail or cancel
         run: |
-          apple="${{ needs.test-apple-platforms.result }}"
           linux="${{ needs.test-linux.result }}"
-          echo "test-apple-platforms: $apple"
           echo "test-linux: $linux"
-          for r in "$apple" "$linux"; do
-            case "$r" in
-              success|skipped) ;;
-              *) echo "Required job did not pass (result=$r)"; exit 1 ;;
-            esac
-          done
+          case "$linux" in
+            success|skipped) ;;
+            *) echo "Required job did not pass (result=$linux)"; exit 1 ;;
+          esac

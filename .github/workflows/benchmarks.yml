@@ -4,21 +4,15 @@ name: Benchmarks
 # its version with the baseline, which the run measures in the same process (see Development/BenchmarkApp/README.md).
 # A later run updates the comment, which starts with `<!-- benchmark-report github-actions -->`.
 #
-# A pull request that changes the library or the benchmarks starts a run. The owner's comment `/benchmarks` on a
-# pull request starts another, to measure it again. A workflow that runs on a comment uses the file of the default
-# branch, so the job checks out the pull request's commit itself. Either way, the job uses the secrets of the
-# repository, to download the inputs of the benchmarks, so a pull request from a fork doesn't start a run.
+# The owner's comment `/benchmarks` on a pull request starts a run. The benchmarks usually run on Xcode Cloud, with
+# `/xcode-cloud`, and this is the fallback. A workflow that runs on a comment uses the file of the default branch, so
+# the job checks out the pull request's commit itself. The job uses the secrets of the repository, to download the
+# inputs of the benchmarks, so it doesn't run them for a pull request from a fork.
 #
-# The benchmarks target macOS 27, which only the image of Xcode 27 has.
+# The benchmarks target macOS 27, which only the image of Xcode 27 has. GitHub cancels a job that gets no runner of the
+# image for a while; run it again then.
 
 on:
-  pull_request:
-    paths:
-      - "Sources/**"
-      - "Package.swift"
-      - "Package.resolved"
-      - "Development/BenchmarkApp/**"
-      - ".github/workflows/benchmarks.yml"
   issue_comment:
     types: [created]
 
@@ -31,21 +25,18 @@ jobs:
   benchmarks:
     name: Run the benchmarks
     if: >-
-      (github.event_name == 'pull_request'
-        && github.event.pull_request.head.repo.full_name == github.repository)
-      || (github.event_name == 'issue_comment'
-        && github.event.issue.pull_request
-        && github.event.comment.author_association == 'OWNER'
-        && github.event.comment.body == '/benchmarks')
-    # A new commit or `/benchmarks` cancels the run before it. The group is the job's, not the workflow's, so that the
+      github.event.issue.pull_request
+      && github.event.comment.author_association == 'OWNER'
+      && github.event.comment.body == '/benchmarks'
+    # Another `/benchmarks` cancels the run before it. The group is the job's, not the workflow's, so that the
     # other comments, whose runs skip the job, don't cancel it.
     concurrency:
-      group: benchmarks-${{ github.event.pull_request.number || github.event.issue.number }}
+      group: benchmarks-${{ github.event.issue.number }}
       cancel-in-progress: true
     runs-on: xcode-27
     timeout-minutes: 60
     env:
-      DEVELOPER_DIR: /Applications/Xcode_27.2.app
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app
 
     steps:
       - name: Find the pull request
@@ -53,14 +44,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
-          EVENT: ${{ github.event_name }}
-          NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
+          NUMBER: ${{ github.event.issue.number }}
           COMMENT: ${{ github.event.comment.id }}
         run: |
           set -o pipefail
-          if [ "$EVENT" = issue_comment ]; then
-            gh api --method POST "repos/$REPOSITORY/issues/comments/$COMMENT/reactions" -f content=eyes > /dev/null
-          fi
+          gh api --method POST "repos/$REPOSITORY/issues/comments/$COMMENT/reactions" -f content=eyes > /dev/null
           pull_request=$(gh pr view "$NUMBER" --repo "$REPOSITORY" \
             --json headRefOid,isCrossRepository --jq '"\(.headRefOid) \(.isCrossRepository)"')
           read -r commit from_fork <<< "$pull_request"
@@ -125,6 +113,7 @@ jobs:
         working-directory: Development/BenchmarkApp
         run: |
           set -o pipefail
+          xcodebuild -version
           # The runner has no certificates, and the tests on macOS run with an ad-hoc signature. The machine is thrown
           # away after the job, so skip the validation of the macros and plugins, as ci_scripts does on Xcode Cloud.
           xcodebuild test -project BenchmarkApp.xcodeproj -scheme SwiftMsgpackBenchmarks -destination 'platform=macOS' \
