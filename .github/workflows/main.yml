@@ -1,7 +1,7 @@
 name: Swift Package Tests
 
-# For now, a pull request runs the tests here on Linux only. Those on macOS run on Xcode Cloud (see
-# Development/BenchmarkApp/README.md), and starting this workflow by hand runs them on iOS and macOS here.
+# For now, a pull request runs the tests here on Linux only. Those on macOS run on Xcode Cloud, which
+# xcode-cloud.yml starts, and starting this workflow by hand runs them on iOS and macOS here.
 
 on:
   push:

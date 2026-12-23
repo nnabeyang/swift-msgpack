@@ -24,11 +24,13 @@ The inputs come from two places: the real-world corpora are the binary target `M
 
 ## Testing the library
 
-The project also has the scheme `SwiftMsgpackTests`, which runs the library's own tests (`Tests/SwiftMsgpackTests`) on macOS and the iOS Simulator. It tests in the Debug configuration, because the tests use `@testable import`. It is here because Xcode Cloud tests an app and can't build a package alone, so the scheme builds the app too, and its test plan of the same name has the package's tests. The workflow `Tests` of Xcode Cloud runs it on macOS, and is started by hand.
+The project also has the scheme `SwiftMsgpackTests`, which runs the library's own tests (`Tests/SwiftMsgpackTests`) on macOS and the iOS Simulator. It tests in the Debug configuration, because the tests use `@testable import`. It is here because Xcode Cloud tests an app and can't build a package alone, so the scheme builds the app too, and its test plan of the same name has the package's tests. The workflow `Tests` of Xcode Cloud runs it on macOS.
+
+`.github/workflows/xcode-cloud.yml` starts `Tests` once, when a pull request to `main` that changes `Sources`, `Tests` or `Package.swift` is opened. A later push doesn't start it: the owner's comment `/tests` does.
 
 GitHub Actions runs the tests of a pull request on Linux only, while GitHub's macOS runners are short. Starting `.github/workflows/main.yml` by hand, with `gh workflow run main.yml --ref <branch>`, runs them on iOS and macOS too. Run the tests on iOS that way or locally when an `@available` changes and before a release.
 
-The check of `Tests` isn't required for merging, because a pull request without a build would wait for it forever. Before merging a change of the library, look at its result or run the tests on macOS locally. Xcode Cloud doesn't build pull requests from forks, so run the tests of those locally.
+The check of `Tests` isn't required for merging, because a pull request without a build would wait for it forever. Before merging a change of the library, look at its result for the last commit. Xcode Cloud doesn't build pull requests from forks, so run the tests of those locally.
 
 ## Layout
 
