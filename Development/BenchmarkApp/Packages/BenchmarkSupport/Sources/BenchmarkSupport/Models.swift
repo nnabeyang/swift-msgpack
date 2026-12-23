@@ -1,4 +1,5 @@
 import Foundation
+import SwiftMsgpack
 
 public struct Item: Codable, Equatable, Sendable {
     public let id: Int
@@ -12,8 +13,8 @@ public struct Item: Codable, Equatable, Sendable {
     }
 }
 
-/// A value of each kind that MessagePack has, with the version's timestamp.
-public struct MixedPayload<Timestamp: Codable & Equatable>: Codable, Equatable {
+/// A value of each kind that MessagePack has, with a timestamp.
+public struct MixedPayload: Codable, Equatable {
     public let optional: Int?
     public let bools: [Bool]
     public let signed: [Int64]
@@ -24,7 +25,7 @@ public struct MixedPayload<Timestamp: Codable & Equatable>: Codable, Equatable {
     public let longString: String
     public let smallData: Data
     public let largeData: Data
-    public let timestamps: [Timestamp]
+    public let timestamps: [MsgPackTimestamp]
 }
 
 public struct DynamicKey: CodingKey {
@@ -73,10 +74,10 @@ public struct OrderedStringMapOfMap: Encodable {
     }
 }
 
-public struct OrderedAnyMap<Value: Encodable>: Encodable {
-    public let entries: [(String, Value)]
+public struct OrderedAnyMap: Encodable {
+    public let entries: [(String, AnyCodable)]
 
-    public init(entries: [(String, Value)]) {
+    public init(entries: [(String, AnyCodable)]) {
         self.entries = entries
     }
 

@@ -2,8 +2,7 @@ import Foundation
 import Serialization
 import SwiftMsgpack
 
-// The working tree's SwiftSerialization trait, which only `Current` has: the benchmarks of SerializationDecodeBenchmarks
-// compare it with `Current`'s MsgPackDecoder in the same run. The types are inlinable, so that the benchmarks, in another
+// What SerializationDecodeBenchmarks reads with the SwiftSerialization trait. The types are inlinable, so that the benchmarks, in another
 // module, specialize them as an app specializes its own types.
 
 /// Reads `type` from `data` with the SwiftSerialization trait's `MsgPackDeserializer`. Inlinable, so that `type` is
