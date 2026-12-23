@@ -12,7 +12,7 @@ struct CorporaTests {
         let data = try Data(contentsOf: url)
         #expect(!data.isEmpty)
         // The whole file is one value of MessagePack.
-        _ = try Current(lazy: false).decode(Current.AnyValue.self, from: data)
+        _ = try Codec(lazy: false).decode(AnyCodable.self, from: data)
     }
 
     @Test func bundleHasTheLicenseOfTheData() {

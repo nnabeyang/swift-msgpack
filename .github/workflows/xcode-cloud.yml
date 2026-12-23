@@ -1,7 +1,9 @@
 name: Xcode Cloud
 
-# Commenting `/xcode-cloud` on a pull request starts a build of the benchmarks on Xcode Cloud for it. The build
-# measures the pull request's version and its base's in the same run (see Development/BenchmarkApp/README.md).
+# Starts the library's tests on macOS on Xcode Cloud for a pull request (see Development/BenchmarkApp/README.md):
+# - Opening a pull request to `main` that changes the library or its tests starts them once. Later pushes don't, to
+#   keep the use of Xcode Cloud low.
+# - The comment `/tests` starts them again.
 #
 # A workflow that runs on a comment uses the file of the default branch, and the secrets of the repository, so
 # only the owner's comments start a build, and the job doesn't check out the pull request.
@@ -12,6 +14,9 @@ name: Xcode Cloud
 on:
   issue_comment:
     types: [created]
+  pull_request:
+    types: [opened]
+    branches: ["main"]
 
 permissions:
   issues: write
@@ -19,15 +24,20 @@ permissions:
 
 jobs:
   start:
-    name: Start a build of Xcode Cloud
+    name: Start the tests on Xcode Cloud
     if: >-
-      github.event.issue.pull_request
+      (github.event_name == 'pull_request'
+      && github.event.pull_request.head.repo.full_name == github.repository)
+      || (github.event.issue.pull_request
       && github.event.comment.author_association == 'OWNER'
-      && github.event.comment.body == '/xcode-cloud'
+      && github.event.comment.body == '/tests')
     runs-on: ubuntu-latest
+    env:
+      PULL_REQUEST: ${{ github.event.issue.number || github.event.pull_request.number }}
 
     steps:
       - name: Acknowledge the comment
+        if: github.event_name == 'issue_comment'
         env:
           GH_TOKEN: ${{ github.token }}
         run: >-
@@ -35,20 +45,38 @@ jobs:
           "repos/${{ github.repository }}/issues/comments/${{ github.event.comment.id }}/reactions"
           -f content=eyes
 
+      - name: Check whether the tests are needed
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          needed=true
+          if [ "$EVENT" = pull_request ]; then
+            files=$(gh api --paginate "repos/${{ github.repository }}/pulls/$PULL_REQUEST/files" \
+              --jq '.[] | .filename, (.previous_filename // empty)')
+            if ! grep -qE '^(Sources/|Tests/|Package\.swift$)' <<< "$files"; then
+              echo "The pull request doesn't change the library or its tests, so nothing starts."
+              needed=false
+            fi
+          fi
+          echo "needed=$needed" >> "$GITHUB_OUTPUT"
+
       - name: Checkout repository
+        if: steps.check.outputs.needed == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Start a build
         id: start
+        if: steps.check.outputs.needed == 'true'
         env:
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
-          # The workflow of Xcode Cloud that runs the benchmarks.
-          XCODE_CLOUD_WORKFLOW_ID: 8307331A-D79C-4254-AF88-C4818920AF9E
-          PULL_REQUEST: ${{ github.event.issue.number }}
+          # The workflow `Tests` of Xcode Cloud.
+          XCODE_CLOUD_WORKFLOW_ID: 763E7496-C331-4AFE-A48E-239758C3732D
           GH_TOKEN: ${{ github.token }}
         run: |
           set -o pipefail
@@ -63,11 +91,10 @@ jobs:
           Development/BenchmarkApp/scripts/start-xcode-cloud-build.py "$branch" 2>&1 | tee "$RUNNER_TEMP/start.log"
 
       - name: Report the build
-        if: ${{ always() }}
+        if: ${{ always() && github.event_name == 'issue_comment' }}
         env:
           GH_TOKEN: ${{ github.token }}
           OUTCOME: ${{ steps.start.outcome }}
-          PULL_REQUEST: ${{ github.event.issue.number }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           if [ "$OUTCOME" = success ]; then

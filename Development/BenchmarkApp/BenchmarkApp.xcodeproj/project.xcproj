@@ -12,6 +12,7 @@
   },
   "files": [
     { "path": "BenchmarkApp.xctestplan" },
+    { "path": "SwiftMsgpackTests.xctestplan" },
     { "path": "../.." },
     { "path": "Packages/BenchmarkAssets" },
     { "path": "Packages/BenchmarkSupport" },

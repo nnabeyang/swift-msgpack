@@ -11,6 +11,9 @@ products of the API doesn't have a product that is only for Xcode Cloud, such as
 The build is for a branch, so the workflow needs a start condition that lets a build of the branch be started by
 hand. A check of the build shows on a pull request of the branch.
 
+Xcode Cloud may not know a branch that was pushed just now, so the script looks for the branch for up to WAIT seconds.
+It asks for the build once only, so that a failure never starts two.
+
 With --dry-run, the script prints the workflow, its start conditions and the branch, without starting a build.
 With --show-build-run and the ID of a build, which the link of a check of Xcode Cloud has, the script prints the
 workflow and the product of the build.
@@ -27,8 +30,28 @@ import json
 import os
 import subprocess
 import sys
+import time
 
-from app_store_connect import APIError, client_from_environment, find
+from app_store_connect import APIError, Client, client_from_environment, find
+
+WAIT = 120
+INTERVAL = 15
+
+
+def find_branch(client: Client, repository_id: str, branch: str) -> dict:
+    """The reference of a branch, once Xcode Cloud knows it. Raises APIError if it doesn't in WAIT seconds."""
+    deadline = time.monotonic() + WAIT
+    while True:
+        try:
+            return find(
+                client.all(f"/v1/scmRepositories/{repository_id}/gitReferences"),
+                f"branches named {branch}",
+                lambda r: r["attributes"]["canonicalName"] == f"refs/heads/{branch}",
+                name=lambda r: r["attributes"]["name"])
+        except APIError:
+            if time.monotonic() + INTERVAL > deadline:
+                raise
+        time.sleep(INTERVAL)
 
 
 def main() -> int:
@@ -67,11 +90,7 @@ def main() -> int:
                 print(f"  {name}: {json.dumps(workflow['attributes'].get(name))}")
 
         repository = client.request("GET", f"/v1/ciWorkflows/{workflow['id']}/repository")["data"]
-        reference = find(
-            client.all(f"/v1/scmRepositories/{repository['id']}/gitReferences"),
-            f"branches named {arguments.branch}",
-            lambda r: r["attributes"]["canonicalName"] == f"refs/heads/{arguments.branch}",
-            name=lambda r: r["attributes"]["name"])
+        reference = find_branch(client, repository["id"], arguments.branch)
         print(f"Branch: {reference['attributes']['name']}")
         if arguments.dry_run:
             return 0

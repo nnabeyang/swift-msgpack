@@ -1,0 +1,24 @@
+{
+  "configurations" : [
+    {
+      "id" : "5B3E1A01-2F90-4000-8000-000000000022",
+      "name" : "Configuration 1",
+      "options" : {
+
+      }
+    }
+  ],
+  "defaultOptions" : {
+    "codeCoverage" : false
+  },
+  "testTargets" : [
+    {
+      "target" : {
+        "containerPath" : "container:..\/..",
+        "identifier" : "SwiftMsgpackTests",
+        "name" : "SwiftMsgpackTests"
+      }
+    }
+  ],
+  "version" : 1
+}
