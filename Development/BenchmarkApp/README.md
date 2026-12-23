@@ -24,7 +24,7 @@ The inputs come from two places: the real-world corpora are the binary target `M
 
 ## Testing the library
 
-The project also has the scheme `SwiftMsgpackTests`, which runs the library's own tests (`Tests/SwiftMsgpackTests`) on macOS and the iOS Simulator. It is here because Xcode Cloud needs a project and can't build a package alone. A workflow of Xcode Cloud apart from the benchmarks' runs it for pull requests to `main`; GitHub Actions runs the tests on Linux only.
+The project also has the scheme `SwiftMsgpackTests`, which runs the library's own tests (`Tests/SwiftMsgpackTests`) on macOS and the iOS Simulator. It tests in the Debug configuration, because the tests use `@testable import`. It is here because Xcode Cloud tests an app and can't build a package alone, so the scheme builds the app too, and its test plan of the same name has the package's tests. A workflow of Xcode Cloud apart from the benchmarks' runs it for pull requests to `main`; GitHub Actions runs the tests on Linux only.
 
 The check of Xcode Cloud isn't required for merging, because a pull request that doesn't start a build would wait for it forever. Look at its result before merging. Xcode Cloud doesn't build pull requests from forks, so run the tests of those locally.
 
