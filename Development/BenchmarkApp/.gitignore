@@ -1,5 +1,2 @@
-# Extracted by scripts/prepare-baseline.sh.
-/Packages/Baseline/
-
 # Written when the scripts import app_store_connect.py.
 /scripts/__pycache__/

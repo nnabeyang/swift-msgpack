@@ -1,4 +1,5 @@
 import Foundation
+import SwiftMsgpack
 
 /// The synthetic inputs of the benchmarks.
 public enum FixtureID: String, CaseIterable, Sendable {
@@ -13,8 +14,8 @@ public enum FixtureID: String, CaseIterable, Sendable {
     case heterogeneousMap100
 }
 
-/// The size and the FNV-1a hash of a fixture's bytes, which pin the fixture: the decode benchmarks of both versions
-/// read the bytes that `Current` writes.
+/// The size and the FNV-1a hash of a fixture's bytes, which pin the fixture: the decode benchmarks read
+/// the bytes that the version they measure writes, so a change of the bytes would change what they measure.
 public struct FixtureFingerprint: Equatable, Sendable {
     public let count: Int
     public let hash: UInt64
@@ -65,7 +66,7 @@ public enum BenchmarkFixtures {
         )
     }
 
-    public static func mixedPayload<S: BenchmarkSubject>(_: S.Type) -> MixedPayload<S.Timestamp> {
+    public static func mixedPayload() -> MixedPayload {
         MixedPayload(
             optional: nil,
             bools: [false, true],
@@ -78,42 +79,32 @@ public enum BenchmarkFixtures {
             smallData: Data((0 ..< 8).map(UInt8.init)),
             largeData: Data((0 ..< 512).map { UInt8(truncatingIfNeeded: $0) }),
             timestamps: [
-                S.timestamp(seconds: 0, nanoseconds: 0),
-                S.timestamp(seconds: 1_655_888_192, nanoseconds: 999_999_999),
-                S.timestamp(seconds: -1, nanoseconds: 1),
+                MsgPackTimestamp(seconds: 0, nanoseconds: 0),
+                MsgPackTimestamp(seconds: 1_655_888_192, nanoseconds: 999_999_999),
+                MsgPackTimestamp(seconds: -1, nanoseconds: 1),
             ]
         )
     }
 
-    public static func heterogeneousMap<S: BenchmarkSubject>(_: S.Type, count: Int) -> OrderedAnyMap<S.AnyValue> {
+    public static func heterogeneousMap(count: Int) -> OrderedAnyMap {
         OrderedAnyMap(
             entries: (0 ..< count).map { index in
-                let value: HeterogeneousValue =
+                let value: AnyCodable =
                     switch index % 5 {
-                    case 0: .int(index)
-                    case 1: .string("value_\(index)")
-                    case 2: .bool(index.isMultiple(of: 2))
-                    case 3: .double(Double(index) + 0.5)
-                    default: .ints([index, index + 1, index + 2])
+                    case 0: AnyCodable(index)
+                    case 1: AnyCodable("value_\(index)")
+                    case 2: AnyCodable(index.isMultiple(of: 2))
+                    case 3: AnyCodable(Double(index) + 0.5)
+                    default: AnyCodable([index, index + 1, index + 2])
                     }
-                return ("key_\(index)", S.anyValue(value))
+                return ("key_\(index)", value)
             }
         )
     }
 
-    /// The fixture's bytes, as `Current` writes them.
-    ///
-    /// `Baseline` writes the fixture too, and its bytes are dropped. Casting a value to a protocol, as the encoders do
-    /// for each value, looks up the Swift runtime's cache of conformances, which grows as the tests run. A lookup takes
-    /// longer for a conformance that the cache got late, when it was fuller, so a version that wrote no fixture would
-    /// encode the same values up to 5% slower in the encode benchmarks, which run after the decode benchmarks.
+    /// The fixture's bytes, as the working tree's `MsgPackEncoder` writes them.
     public static func encoded(_ id: FixtureID) throws -> Data {
-        _ = try encoded(id, by: Baseline.self)
-        return try encoded(id, by: Current.self)
-    }
-
-    private static func encoded<S: BenchmarkSubject>(_ id: FixtureID, by _: S.Type) throws -> Data {
-        let encoder = S(lazy: false)
+        let encoder = MsgPackEncoder()
         switch id {
         case .stringMap10:
             return try encoder.encode(stringMap(count: 10))
@@ -130,9 +121,9 @@ public enum BenchmarkFixtures {
         case .nestedMap100x5:
             return try encoder.encode(nestedMap(outer: 100, inner: 5))
         case .mixedPayload:
-            return try encoder.encode(mixedPayload(S.self))
+            return try encoder.encode(mixedPayload())
         case .heterogeneousMap100:
-            return try encoder.encode(heterogeneousMap(S.self, count: 100))
+            return try encoder.encode(heterogeneousMap(count: 100))
         }
     }
 

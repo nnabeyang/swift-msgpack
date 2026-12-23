@@ -15,29 +15,25 @@ class RealWorldBenchmarks: BenchmarkCase {
     }
 
     /// Reads the corpus into its model.
-    private func decodeModel<S: BenchmarkSubject>(_: S.Type, _ name: String, repeat count: Int) throws {
+    private func decodeModel(_ name: String, repeat count: Int) throws {
         let (corpus, data) = try corpus(name)
-        let codec = S(lazy: Self.lazy)
+        let codec = Codec(lazy: Self.lazy)
         measureBenchmark(repeat: count) {
             blackHole(try corpus.read(codec, data))
         }
     }
 
-    /// Reads the corpus into the version's `AnyCodable`. Only twitter: `AnyCodable` reads the larger corpora too slowly
+    /// Reads the corpus into `AnyCodable`. Only twitter: `AnyCodable` reads the larger corpora too slowly
     /// for the benchmarks to run them, and `DecodeBenchmarks` measures it with a synthetic map.
-    private func decodeAny<S: BenchmarkSubject>(_ subject: S.Type, _ name: String, repeat count: Int) throws {
+    private func decodeAny(_ name: String, repeat count: Int) throws {
         let (_, data) = try corpus(name)
-        measureDecode(subject, S.AnyValue.self, lazy: Self.lazy, from: data, repeat: count)
+        measureDecode(AnyCodable.self, lazy: Self.lazy, from: data, repeat: count)
     }
 
-    func test_canada_model_1_baseline() throws { try decodeModel(Baseline.self, "canada", repeat: 1) }
-    func test_canada_model_2_current() throws { try decodeModel(Current.self, "canada", repeat: 1) }
-    func test_citmCatalog_model_1_baseline() throws { try decodeModel(Baseline.self, "citm_catalog", repeat: 1) }
-    func test_citmCatalog_model_2_current() throws { try decodeModel(Current.self, "citm_catalog", repeat: 1) }
-    func test_twitter_anyCodable_1_baseline() throws { try decodeAny(Baseline.self, "twitter", repeat: 1) }
-    func test_twitter_anyCodable_2_current() throws { try decodeAny(Current.self, "twitter", repeat: 1) }
-    func test_twitter_model_1_baseline() throws { try decodeModel(Baseline.self, "twitter", repeat: 5) }
-    func test_twitter_model_2_current() throws { try decodeModel(Current.self, "twitter", repeat: 5) }
+    func test_canada_model() throws { try decodeModel("canada", repeat: 1) }
+    func test_citmCatalog_model() throws { try decodeModel("citm_catalog", repeat: 1) }
+    func test_twitter_anyCodable() throws { try decodeAny("twitter", repeat: 1) }
+    func test_twitter_model() throws { try decodeModel("twitter", repeat: 5) }
 }
 
 /// The real-world decode benchmarks with the decoder that scans the whole input first.
@@ -50,17 +46,14 @@ final class LazyRealWorldDecodeBenchmarks: RealWorldBenchmarks {
 
 /// Writes the models that the corpora are read into.
 final class RealWorldEncodeBenchmarks: BenchmarkCase {
-    private func encodeModel<S: BenchmarkSubject>(_ subject: S.Type, _ name: String, repeat count: Int) throws {
+    private func encodeModel(_ name: String, repeat count: Int) throws {
         let corpus = try XCTUnwrap(RealWorldCorpus.all.first { $0.name == name })
         let data = try Data(contentsOf: XCTUnwrap(BenchmarkCorpora.url(of: name)))
-        let model = try corpus.read(S(lazy: false), data)
-        measureEncode(subject, model, repeat: count)
+        let model = try corpus.read(Codec(lazy: false), data)
+        measureEncode(model, repeat: count)
     }
 
-    func test_canada_1_baseline() throws { try encodeModel(Baseline.self, "canada", repeat: 1) }
-    func test_canada_2_current() throws { try encodeModel(Current.self, "canada", repeat: 1) }
-    func test_citmCatalog_1_baseline() throws { try encodeModel(Baseline.self, "citm_catalog", repeat: 1) }
-    func test_citmCatalog_2_current() throws { try encodeModel(Current.self, "citm_catalog", repeat: 1) }
-    func test_twitter_1_baseline() throws { try encodeModel(Baseline.self, "twitter", repeat: 5) }
-    func test_twitter_2_current() throws { try encodeModel(Current.self, "twitter", repeat: 5) }
+    func test_canada() throws { try encodeModel("canada", repeat: 1) }
+    func test_citmCatalog() throws { try encodeModel("citm_catalog", repeat: 1) }
+    func test_twitter() throws { try encodeModel("twitter", repeat: 5) }
 }

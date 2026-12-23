@@ -2,7 +2,7 @@ import BenchmarkSupport
 import Foundation
 import Testing
 
-/// Checks the synthetic fixtures that the benchmarks read and write, with both versions.
+/// Checks the synthetic fixtures that the benchmarks read and write.
 struct FixtureTests {
     @Test(arguments: FixtureID.allCases)
     func fixtureHasItsFingerprint(_ fixture: FixtureID) throws {
@@ -12,26 +12,8 @@ struct FixtureTests {
     }
 
     @Test(arguments: [false, true])
-    func currentRoundTripsTheFixtures(lazy: Bool) throws {
-        try roundTripFixtures(Current(lazy: lazy))
-    }
-
-    @Test(arguments: [false, true])
-    func baselineRoundTripsTheFixtures(lazy: Bool) throws {
-        try roundTripFixtures(Baseline(lazy: lazy))
-    }
-
-    @Test(arguments: [false, true])
-    func currentDecodesThePickedFields(lazy: Bool) throws {
-        try decodePickedFields(Current(lazy: lazy))
-    }
-
-    @Test(arguments: [false, true])
-    func baselineDecodesThePickedFields(lazy: Bool) throws {
-        try decodePickedFields(Baseline(lazy: lazy))
-    }
-
-    private func roundTripFixtures<S: BenchmarkSubject>(_ codec: S) throws {
+    func roundTripsTheFixtures(lazy: Bool) throws {
+        let codec = Codec(lazy: lazy)
         for size in [10, 100, 1_000] {
             let mapData = try codec.encode(BenchmarkFixtures.stringMap(count: size))
             let map = try codec.decode([String: String].self, from: mapData)
@@ -43,19 +25,22 @@ struct FixtureTests {
             #expect(try codec.decode([Item].self, from: codec.encode(items)) == items)
         }
 
-        let mixed = BenchmarkFixtures.mixedPayload(S.self)
-        #expect(try codec.decode(MixedPayload<S.Timestamp>.self, from: codec.encode(mixed)) == mixed)
+        let mixed = BenchmarkFixtures.mixedPayload()
+        #expect(try codec.decode(MixedPayload.self, from: codec.encode(mixed)) == mixed)
 
         let nestedData = try codec.encode(BenchmarkFixtures.nestedMap(outer: 100, inner: 5))
         let nested = try codec.decode([String: [String: String]].self, from: nestedData)
         #expect(nested.count == 100)
         #expect(nested["entry_99"]?["key_4"] == "value_99_4")
 
-        let heterogeneousData = try codec.encode(BenchmarkFixtures.heterogeneousMap(S.self, count: 100))
-        #expect(S.mapCount(of: try codec.decode(S.AnyValue.self, from: heterogeneousData)) == 100)
+        let heterogeneousData = try codec.encode(BenchmarkFixtures.heterogeneousMap(count: 100))
+        let heterogeneous = try codec.decode(AnyCodable.self, from: heterogeneousData)
+        #expect((heterogeneous.base as? [AnyCodable: AnyCodable])?.count == 100)
     }
 
-    private func decodePickedFields<S: BenchmarkSubject>(_ codec: S) throws {
+    @Test(arguments: [false, true])
+    func decodesThePickedFields(lazy: Bool) throws {
+        let codec = Codec(lazy: lazy)
         let data = try BenchmarkFixtures.encoded(.stringMap1000)
         #expect(try codec.decode(PartialPick<Pick3>.self, from: data).entries.count == 3)
         #expect(try codec.decode(PartialPick<Pick30>.self, from: data).entries.count == 30)
