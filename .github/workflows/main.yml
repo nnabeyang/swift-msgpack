@@ -1,7 +1,7 @@
 name: Swift Package Tests
 
-# The tests on Apple platforms run on Xcode Cloud (see Development/BenchmarkApp/README.md), because the jobs that need
-# GitHub's macOS runners often get none and are canceled.
+# For now, a pull request runs the tests here on Linux only. Those on macOS run on Xcode Cloud (see
+# Development/BenchmarkApp/README.md), and starting this workflow by hand runs them on iOS and macOS here.
 
 on:
   push:
@@ -36,6 +36,38 @@ jobs:
               - '.github/workflows/**'
               - '.swiftformat'
               - 'format.sh'
+
+  # Runs only by hand, because GitHub's macOS runners are short and a job that gets none fails after 15 minutes. It
+  # isn't in the `needs` of `ci-required`, so that such a run doesn't fail the required check of the commit. Once the
+  # runners are back, give it the `needs` and `if` of `test-linux`, and check its result in `ci-required`.
+  test-apple-platforms:
+    if: github.event_name == 'workflow_dispatch'
+    name: Test on Apple Platforms (Xcode 26.6)
+    runs-on: macOS-26
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app
+    strategy:
+      matrix:
+        target: [iOS, macOS]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Test platform ${{ matrix.target }}
+        run: |
+          set -o pipefail
+          if [ "${{ matrix.target }}" = "iOS" ]; then
+            # Xcode 26.6 has the simulator runtime of iOS 26.5.
+            DESTINATION="platform=iOS Simulator,name=iPhone 17e,OS=26.5"
+          else
+            DESTINATION="platform=macOS"
+          fi
+
+          echo "Using destination: $DESTINATION"
+          xcodebuild clean test \
+            -scheme swift-msgpack-Package \
+            -destination "$DESTINATION" \
+            | xcpretty
 
   test-linux:
     needs: changes
