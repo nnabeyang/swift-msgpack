@@ -83,7 +83,7 @@ is precise to 5 µs rather than 100 µs.
 
 ## On pull requests
 
-`.github/workflows/wasm-benchmark.yml` runs on a pull request that changes the library (`Sources`, `Package.swift`,
+`.github/workflows/wasm-benchmark.yml` runs on a pull request that changes the library (`Sources`, the manifests,
 `Package.resolved`) or the benchmark, in the `swift` image with the Swift SDK for WebAssembly:
 
 1. It fetches the inputs with `scripts/fetch-inputs.sh`, with a token of a GitHub App that reads the corpora (the

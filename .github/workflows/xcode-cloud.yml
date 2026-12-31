@@ -54,7 +54,7 @@ jobs:
           if [ "$EVENT" = pull_request ]; then
             files=$(gh api --paginate "repos/${{ github.repository }}/pulls/$PULL_REQUEST/files" \
               --jq '.[] | .filename, (.previous_filename // empty)')
-            if ! grep -qE '^(Sources/|Tests/|Package\.swift$)' <<< "$files"; then
+            if ! grep -qE '^(Sources/|Tests/|Package(@swift-6\.4)?\.swift$)' <<< "$files"; then
               echo "The pull request doesn't change the library or its tests, so nothing starts."
               needed=false
             fi

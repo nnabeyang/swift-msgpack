@@ -1,4 +1,4 @@
-#if SwiftSerialization
+#if MSGPACK_SERIALIZATION
 import Serialization
 
 // `MsgPackDeserializer` copies the bytes of the value, whatever its type. `MsgPackSerializer` writes `bytes` as they

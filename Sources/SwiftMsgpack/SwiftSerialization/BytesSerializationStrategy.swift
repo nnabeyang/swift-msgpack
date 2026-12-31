@@ -1,4 +1,4 @@
-#if SwiftSerialization
+#if MSGPACK_SERIALIZATION
 import Serialization
 
 /// Serializes `[UInt8]` as bytes rather than as an array of integers: bin 8/16/32 in MessagePack, and whatever

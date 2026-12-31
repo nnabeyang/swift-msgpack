@@ -1,4 +1,4 @@
-#if SwiftSerialization
+#if MSGPACK_SERIALIZATION
 import Serialization
 
 /// A MessagePack extension type: a type number and the data that goes with it.

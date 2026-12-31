@@ -1,4 +1,4 @@
-#if SwiftSerialization
+#if MSGPACK_SERIALIZATION
 import Serialization
 
 /// A step into a container, recorded while reading or writing so that errors can say where they occurred.

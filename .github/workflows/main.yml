@@ -32,6 +32,7 @@ jobs:
               - 'Tests/**'
               - 'Example/**'
               - 'Package.swift'
+              - 'Package@swift-6.4.swift'
               - 'Package.resolved'
               - 'Development/EmbeddedDemo/**'
               - '.github/workflows/**'
@@ -83,16 +84,27 @@ jobs:
     strategy:
       matrix:
         include:
+          # Package.swift, without the traits.
+          - swift_version: "6.1"
+            container_image: "swift:6.1-noble"
+            traits: false
+          - swift_version: "6.3.2"
+            container_image: "swift:6.3.2-noble"
+            traits: false
+          # Package@swift-6.4.swift.
           - swift_version: "6.4"
             container_image: "swift:6.4-noble"
+            traits: true
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
       - name: Run SwiftPM tests
         run: swift test
       - name: Run SwiftPM tests with only the SwiftSerialization trait
+        if: matrix.traits
         run: swift test --traits SwiftSerialization
       - name: Run SwiftPM tests with both traits
+        if: matrix.traits
         run: swift test --traits Codable,SwiftSerialization
 
   # Builds the SwiftSerialization trait for Embedded Swift with the demo, which
