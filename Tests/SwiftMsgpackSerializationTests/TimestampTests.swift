@@ -59,7 +59,7 @@ struct TimestampTests {
     }
 
     @Test func formats() {
-        // 2^32 seconds don't fit in 32 bits; `MsgPackEncoder` traps here.
+        // 2^32 seconds don't fit in 32 bits.
         t(seconds: 4_294_967_296, nanoseconds: 0, out: "d7ff0000000100000000")
         t(seconds: 17_179_869_183, nanoseconds: 0, out: "d7ff00000003ffffffff")
         // 2^34 seconds and negative seconds need 96 bits.
