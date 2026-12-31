@@ -1,4 +1,4 @@
-#if SwiftSerialization
+#if MSGPACK_SERIALIZATION
 import Serialization
 
 /// Deserializes values from MessagePack.

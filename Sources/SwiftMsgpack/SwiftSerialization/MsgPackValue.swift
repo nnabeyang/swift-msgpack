@@ -1,4 +1,4 @@
-#if SwiftSerialization
+#if MSGPACK_SERIALIZATION
 import Serialization
 
 /// A MessagePack value of any type, like `AnyCodable` for `MsgPackDecoder`. Use it to read data whose types aren't known in

@@ -1,4 +1,4 @@
-#if SwiftSerialization
+#if MSGPACK_SERIALIZATION
 extension [UInt8] {
     init(hex: String) {
         var bytes: [UInt8] = []

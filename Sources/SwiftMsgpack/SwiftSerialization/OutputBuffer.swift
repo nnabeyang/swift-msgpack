@@ -1,4 +1,4 @@
-#if SwiftSerialization
+#if MSGPACK_SERIALIZATION
 // For malloc, realloc and free.
 #if canImport(Darwin)
 import Darwin
