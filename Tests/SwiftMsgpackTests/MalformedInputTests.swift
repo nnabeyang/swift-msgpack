@@ -104,5 +104,98 @@ final class MalformedInputTests: XCTestCase {
         assertCorrupted(Int.self, [UInt8](repeating: 0x81, count: 1_000_000) + [0x01])
         assertCorrupted(Child<Int>.self, [0x82, 0xA1, 0x61, 0x01, 0xA1, 0x62] + nestedArrays(256))
     }
+
+    func testChangedBytes() {
+        var random = SplitMix64(state: 42)
+        let valid = [0xDC, 0, UInt8(Self.formats.count)] + Self.formats.joined()
+        for _ in 0 ..< 3000 {
+            var bytes = valid
+            for _ in 0 ..< Int.random(in: 1 ... 4, using: &random) {
+                bytes[Int.random(in: bytes.indices, using: &random)] = .random(in: 0 ... 255, using: &random)
+            }
+            // Both modes accept the same input, and find the same end of the value.
+            let ends = Self.allModes.map { options -> Int? in
+                do {
+                    let value = try decode(MsgPackRawValue.self, bytes, options)
+                    _ = try? decode(AnyCodable.self, bytes, options)
+                    return value.bytes.count
+                } catch {
+                    XCTAssertTrue(error is DecodingError, "\(error)")
+                    return nil
+                }
+            }
+            XCTAssertEqual(ends[0], ends[1], "\(bytes)")
+        }
+    }
+
+    private func assertThrows<T: Decodable>(
+        _: T.Type, _ value: [UInt8], file: StaticString = #filePath, line: UInt = #line, _ matches: (DecodingError) -> Bool
+    ) {
+        for options in Self.allModes {
+            for body in [
+                { _ = try self.decode(T.self, value, options) },
+                { _ = try self.decode([T].self, [0x91] + value, options) },
+                { _ = try self.decode(Child<T>.self, [0x81, 0xA1, 0x61] + value, options) },
+                { _ = try self.decode(Unkeyed<T>.self, [0x91] + value, options) },
+            ] {
+                XCTAssertThrowsError(try body(), file: file, line: line) { error in
+                    XCTAssertTrue((error as? DecodingError).map(matches) ?? false, "\(error)", file: file, line: line)
+                }
+            }
+        }
+    }
+
+    /// Reads its element with the method for the type itself, which `Array` doesn't.
+    private struct Unkeyed<T: Decodable>: Decodable {
+        init(from decoder: Decoder) throws {
+            var container = try decoder.unkeyedContainer()
+            switch T.self {
+            case is Bool.Type: _ = try container.decode(Bool.self)
+            case is String.Type: _ = try container.decode(String.self)
+            case is Float.Type: _ = try container.decode(Float.self)
+            case is Double.Type: _ = try container.decode(Double.self)
+            default: XCTFail("\(T.self)")
+            }
+        }
+    }
+
+    func testNilForNonOptional() throws {
+        func isValueNotFound(_ error: DecodingError) -> Bool {
+            if case .valueNotFound = error { return true }
+            return false
+        }
+        assertThrows(Bool.self, [0xC0], isValueNotFound)
+        assertThrows(String.self, [0xC0], isValueNotFound)
+        assertThrows(Float.self, [0xC0], isValueNotFound)
+        assertThrows(Double.self, [0xC0], isValueNotFound)
+        for options in Self.allModes {
+            XCTAssertEqual(try decode([String?].self, [0x92, 0xC0, 0xA1, 0x61], options), [nil, "a"])
+            XCTAssertNil(try decode(Child<Double?>.self, [0x81, 0xA1, 0x61, 0xC0], options).a)
+        }
+    }
+
+    func testInvalidUTF8() throws {
+        assertThrows(String.self, [0xA2, 0xFF, 0xFE]) { error in
+            if case .dataCorrupted = error { return true }
+            return false
+        }
+        for options in Self.allModes {
+            // A key that isn't valid UTF-8 is skipped.
+            XCTAssertEqual(try decode(Child<Int>.self, [0x82, 0xA1, 0xFF, 0x01, 0xA1, 0x61, 0x02], options).a, 2)
+        }
+    }
+}
+
+/// A generator with a seed, so that every run changes the same bytes.
+private struct SplitMix64: RandomNumberGenerator {
+    var state: UInt64
+
+    mutating func next() -> UInt64 {
+        state &+= 0x9E37_79B9_7F4A_7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+        return z ^ (z >> 31)
+    }
 }
 #endif

@@ -156,11 +156,15 @@ class _MsgPackDecoder: Decoder {
 }
 
 private extension _MsgPackDecoder {
-    func unbox(_ value: MsgPackDecodedValue, as type: Bool.Type) throws -> Bool? {
+    func valueNotFound(_ type: Any.Type) -> DecodingError {
+        .valueNotFound(type, DecodingError.Context(codingPath: codingPath, debugDescription: "Expected to decode \(type) but found nil instead."))
+    }
+
+    func unbox(_ value: MsgPackDecodedValue, as type: Bool.Type) throws -> Bool {
         if case let .literal(value) = value.content {
             switch value {
             case let .bool(v): return v
-            case .nil: return nil
+            case .nil: throw valueNotFound(type)
             default:
                 break
             }
@@ -174,13 +178,17 @@ private extension _MsgPackDecoder {
             ))
     }
 
-    func unbox(_ value: MsgPackDecodedValue, as type: String.Type) throws -> String? {
+    func unbox(_ value: MsgPackDecodedValue, as type: String.Type) throws -> String {
         if case let .literal(value) = value.content {
             switch value {
             case let .str(v):
-                return String._tryFromUTF8(v)
+                guard let string = String._tryFromUTF8(v) else {
+                    throw DecodingError.dataCorrupted(
+                        DecodingError.Context(codingPath: codingPath, debugDescription: "The string isn't valid UTF-8."))
+                }
+                return string
             case .nil:
-                return nil
+                throw valueNotFound(type)
             default:
                 break
             }
@@ -194,7 +202,7 @@ private extension _MsgPackDecoder {
             ))
     }
 
-    func unboxFloat32(_ value: MsgPackDecodedValue) throws -> Float? {
+    func unboxFloat32(_ value: MsgPackDecodedValue) throws -> Float {
         if case let .literal(f) = value.content {
             switch f {
             case let .float32(v):
@@ -202,7 +210,7 @@ private extension _MsgPackDecoder {
             case let .float64(v):
                 return Float(v)
             case .nil:
-                return nil
+                throw valueNotFound(Float.self)
             default:
                 break
             }
@@ -216,7 +224,7 @@ private extension _MsgPackDecoder {
             ))
     }
 
-    func unboxFloat64(_ value: MsgPackDecodedValue) throws -> Double? {
+    func unboxFloat64(_ value: MsgPackDecodedValue) throws -> Double {
         if case let .literal(f) = value.content {
             switch f {
             case let .float32(v):
@@ -224,7 +232,7 @@ private extension _MsgPackDecoder {
             case let .float64(v):
                 return v
             case .nil:
-                return nil
+                throw valueNotFound(Double.self)
             default:
                 break
             }
@@ -382,19 +390,19 @@ private struct _MsgPackSingleValueDecodingContainer: SingleValueDecodingContaine
     }
 
     func decode(_: Bool.Type) throws -> Bool {
-        try decoder.unbox(value, as: Bool.self)!
+        try decoder.unbox(value, as: Bool.self)
     }
 
     func decode(_ type: String.Type) throws -> String {
-        try decoder.unbox(value, as: type)!
+        try decoder.unbox(value, as: type)
     }
 
     func decode(_: Double.Type) throws -> Double {
-        try decoder.unboxFloat64(value)!
+        try decoder.unboxFloat64(value)
     }
 
     func decode(_: Float.Type) throws -> Float {
-        try decoder.unboxFloat32(value)!
+        try decoder.unboxFloat32(value)
     }
 
     func decode(_: Int.Type) throws -> Int {
@@ -528,13 +536,13 @@ private struct MsgPackUnkeyedUnkeyedDecodingContainer: UnkeyedDecodingContainer 
     mutating func decode(_: Bool.Type) throws -> Bool {
         let value = try getNextValue(ofType: String.self)
         currentIndex += 1
-        return try decoder.unbox(value, as: Bool.self)!
+        return try decoder.unbox(value, as: Bool.self)
     }
 
     mutating func decode(_: String.Type) throws -> String {
         let value = try getNextValue(ofType: String.self)
         currentIndex += 1
-        return try decoder.unbox(value, as: String.self)!
+        return try decoder.unbox(value, as: String.self)
     }
 
     mutating func decode(_: Double.Type) throws -> Double {
@@ -662,7 +670,7 @@ private struct MsgPackUnkeyedUnkeyedDecodingContainer: UnkeyedDecodingContainer 
     @inline(__always)
     private mutating func decodeFloat32() throws -> Float {
         let value = try getNextValue(ofType: Float.self)
-        let result = try decoder.unboxFloat32(value)!
+        let result = try decoder.unboxFloat32(value)
         currentIndex += 1
         return result
     }
@@ -670,7 +678,7 @@ private struct MsgPackUnkeyedUnkeyedDecodingContainer: UnkeyedDecodingContainer 
     @inline(__always)
     private mutating func decodeFloat64() throws -> Double {
         let value = try getNextValue(ofType: Double.self)
-        let result = try decoder.unboxFloat64(value)!
+        let result = try decoder.unboxFloat64(value)
         currentIndex += 1
         return result
     }
@@ -752,12 +760,12 @@ private struct MsgPackKeyedDecodingContainer<K: CodingKey>: KeyedDecodingContain
 
     func decode(_ type: Bool.Type, forKey key: Key) throws -> Bool {
         let value = try getValue(forKey: key)
-        return try decoder.unbox(value, as: type)!
+        return try decoder.unbox(value, as: type)
     }
 
     func decode(_ type: String.Type, forKey key: Key) throws -> String {
         let value = try getValue(forKey: key)
-        return try decoder.unbox(value, as: type)!
+        return try decoder.unbox(value, as: type)
     }
 
     func decode(_: Double.Type, forKey key: Key) throws -> Double {
@@ -864,13 +872,13 @@ private struct MsgPackKeyedDecodingContainer<K: CodingKey>: KeyedDecodingContain
     @inline(__always)
     private func decodeFloat32(key: K) throws -> Float {
         let value = try getValue(forKey: key)
-        return try decoder.unboxFloat32(value)!
+        return try decoder.unboxFloat32(value)
     }
 
     @inline(__always)
     private func decodeFloat64(key: K) throws -> Double {
         let value = try getValue(forKey: key)
-        return try decoder.unboxFloat64(value)!
+        return try decoder.unboxFloat64(value)
     }
 
     @inline(__always)
