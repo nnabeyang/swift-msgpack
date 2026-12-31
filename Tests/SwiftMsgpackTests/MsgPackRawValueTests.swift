@@ -3,6 +3,13 @@ import XCTest
 @testable import SwiftMsgpack
 
 final class MsgPackRawValueTests: XCTestCase {
+    func testInitWithInferredData() {
+        // The initializer from bytes must not make these ambiguous.
+        XCTAssertEqual(MsgPackRawValue(.init()).data, Data())
+        XCTAssertEqual([Data([0xC3])].map(MsgPackRawValue.init).first?.data, Data([0xC3]))
+        XCTAssertEqual(MsgPackRawValue([0xC3]).data, Data([0xC3]))
+    }
+
     private let eager = MsgPackDecoder()
     private let lazy = MsgPackDecoder(options: [.lazyScan])
     private let encoder = MsgPackEncoder()

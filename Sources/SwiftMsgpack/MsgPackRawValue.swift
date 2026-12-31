@@ -21,6 +21,8 @@ public struct MsgPackRawValue: Hashable, Sendable {
     /// The bytes of the value.
     public var bytes: [UInt8] { [UInt8](data) }
 
+    // Disfavored, so that `MsgPackRawValue(.init())` still means `Data`.
+    @_disfavoredOverload
     public init(_ bytes: [UInt8]) {
         self.data = Data(bytes)
     }
