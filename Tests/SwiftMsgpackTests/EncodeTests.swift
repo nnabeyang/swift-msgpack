@@ -1,3 +1,4 @@
+#if Codable
 import XCTest
 @testable import SwiftMsgpack
 
@@ -308,3 +309,4 @@ struct Ext16: MsgPackEncodable {
 
     let type: Int8 = 5
 }
+#endif

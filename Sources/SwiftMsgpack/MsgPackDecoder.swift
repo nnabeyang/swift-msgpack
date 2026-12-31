@@ -1,3 +1,4 @@
+#if Codable
 import Foundation
 
 private protocol _MsgPackDictionaryDecodableMarker {}
@@ -17,7 +18,7 @@ open class MsgPackDecoder {
         public let rawValue: UInt
         public init(rawValue: UInt) { self.rawValue = rawValue }
 
-        /// Skip eager construction of the full `MsgPackValue` tree.
+        /// Skip eager construction of the full `MsgPackDecodedValue` tree.
         /// Containers are recorded as cursors and materialised on
         /// demand as the Codable path walks into them. Produces a
         /// result bit-identical to the eager path.
@@ -44,19 +45,23 @@ open class MsgPackDecoder {
         self.options = options
     }
 
-    private func scanRoot(_ scanner: MsgPackScanner) -> MsgPackValue {
-        if options.contains(.lazyScan) {
-            return scanner.scanLazy()
+    private func scanRoot(_ data: Data, _ bytes: UnsafeRawBufferPointer) throws(MsgPackDecodingError) -> MsgPackDecodedValue {
+        // Empty data may have no address.
+        guard let start = bytes.baseAddress else {
+            throw .dataCorrupted
         }
-        return scanner.scan()
+        let scanner = MsgPackScanner(source: data, ptr: start, count: bytes.count)
+        if options.contains(.lazyScan) {
+            return try scanner.scanLazy()
+        }
+        return try scanner.scan()
     }
 
     open func decode<T: Decodable>(_ type: T.Type, from data: Data) throws -> T {
         try data.withUnsafeBytes {
-            let scanner: MsgPackScanner = .init(source: data, ptr: $0.baseAddress!, count: $0.count)
-            let value = scanRoot(scanner)
-            let decoder: _MsgPackDecoder = .init(from: value, source: data)
             do {
+                let value = try scanRoot(data, $0)
+                let decoder: _MsgPackDecoder = .init(from: value, source: data)
                 return try decoder.unwrap(as: T.self)
             } catch {
                 if let error = error as? MsgPackDecodingError {
@@ -70,10 +75,9 @@ open class MsgPackDecoder {
     @available(macOS 14, iOS 17, tvOS 17, watchOS 10, *)
     open func decode<T: DecodableWithConfiguration>(_ type: T.Type, from data: Data, configuration: T.DecodingConfiguration) throws -> T {
         try data.withUnsafeBytes {
-            let scanner: MsgPackScanner = .init(source: data, ptr: $0.baseAddress!, count: $0.count)
-            let value = scanRoot(scanner)
-            let decoder: _MsgPackDecoder = .init(from: value, source: data)
             do {
+                let value = try scanRoot(data, $0)
+                let decoder: _MsgPackDecoder = .init(from: value, source: data)
                 return try decoder.unwrap(as: T.self, configuration: configuration)
             } catch {
                 if let error = error as? MsgPackDecodingError {
@@ -99,12 +103,12 @@ public typealias MsgPackCodable = MsgPackDecodable & MsgPackEncodable
 
 class _MsgPackDecoder: Decoder {
     var codingPath: [CodingKey]
-    var value: MsgPackValue
+    var value: MsgPackDecodedValue
     let source: Data
     let byteRange: Range<Int>?
     var userInfo: [CodingUserInfoKey: Any] = [:]
 
-    init(from value: MsgPackValue, source: Data, at codingPath: [CodingKey] = []) {
+    init(from value: MsgPackDecodedValue, source: Data, at codingPath: [CodingKey] = []) {
         byteRange = value.byteRange
         self.value = value
         self.source = source
@@ -152,11 +156,15 @@ class _MsgPackDecoder: Decoder {
 }
 
 private extension _MsgPackDecoder {
-    func unbox(_ value: MsgPackValue, as type: Bool.Type) throws -> Bool? {
+    func valueNotFound(_ type: Any.Type) -> DecodingError {
+        .valueNotFound(type, DecodingError.Context(codingPath: codingPath, debugDescription: "Expected to decode \(type) but found nil instead."))
+    }
+
+    func unbox(_ value: MsgPackDecodedValue, as type: Bool.Type) throws -> Bool {
         if case let .literal(value) = value.content {
             switch value {
             case let .bool(v): return v
-            case .nil: return nil
+            case .nil: throw valueNotFound(type)
             default:
                 break
             }
@@ -170,13 +178,17 @@ private extension _MsgPackDecoder {
             ))
     }
 
-    func unbox(_ value: MsgPackValue, as type: String.Type) throws -> String? {
+    func unbox(_ value: MsgPackDecodedValue, as type: String.Type) throws -> String {
         if case let .literal(value) = value.content {
             switch value {
             case let .str(v):
-                return String._tryFromUTF8(v)
+                guard let string = String._tryFromUTF8(v) else {
+                    throw DecodingError.dataCorrupted(
+                        DecodingError.Context(codingPath: codingPath, debugDescription: "The string isn't valid UTF-8."))
+                }
+                return string
             case .nil:
-                return nil
+                throw valueNotFound(type)
             default:
                 break
             }
@@ -190,7 +202,7 @@ private extension _MsgPackDecoder {
             ))
     }
 
-    func unboxFloat32(_ value: MsgPackValue) throws -> Float? {
+    func unboxFloat32(_ value: MsgPackDecodedValue) throws -> Float {
         if case let .literal(f) = value.content {
             switch f {
             case let .float32(v):
@@ -198,7 +210,7 @@ private extension _MsgPackDecoder {
             case let .float64(v):
                 return Float(v)
             case .nil:
-                return nil
+                throw valueNotFound(Float.self)
             default:
                 break
             }
@@ -212,7 +224,7 @@ private extension _MsgPackDecoder {
             ))
     }
 
-    func unboxFloat64(_ value: MsgPackValue) throws -> Double? {
+    func unboxFloat64(_ value: MsgPackDecodedValue) throws -> Double {
         if case let .literal(f) = value.content {
             switch f {
             case let .float32(v):
@@ -220,7 +232,7 @@ private extension _MsgPackDecoder {
             case let .float64(v):
                 return v
             case .nil:
-                return nil
+                throw valueNotFound(Double.self)
             default:
                 break
             }
@@ -234,7 +246,7 @@ private extension _MsgPackDecoder {
             ))
     }
 
-    func unboxInt<T: SignedInteger & FixedWidthInteger>(_ value: MsgPackValue) throws -> T {
+    func unboxInt<T: SignedInteger & FixedWidthInteger>(_ value: MsgPackDecodedValue) throws -> T {
         if case let .literal(vv) = value.content {
             switch vv {
             case let .uint(v), let .int(v):
@@ -252,7 +264,7 @@ private extension _MsgPackDecoder {
             ))
     }
 
-    func unboxUInt<T: UnsignedInteger & FixedWidthInteger>(_ value: MsgPackValue) throws -> T {
+    func unboxUInt<T: UnsignedInteger & FixedWidthInteger>(_ value: MsgPackDecodedValue) throws -> T {
         if case let .literal(literal) = value.content {
             switch literal {
             case let .uint(v):
@@ -349,10 +361,10 @@ extension _MsgPackDecoder {
         case .array, .lazyArray: break
         default:
             throw DecodingError.typeMismatch(
-                [MsgPackValue].self,
+                [MsgPackDecodedValue].self,
                 DecodingError.Context(
                     codingPath: codingPath,
-                    debugDescription: "Expected to decode \([MsgPackValue].self) but found \(value.debugDataTypeDescription) instead."
+                    debugDescription: "Expected to decode \([MsgPackDecodedValue].self) but found \(value.debugDataTypeDescription) instead."
                 ))
         }
     }
@@ -361,9 +373,9 @@ extension _MsgPackDecoder {
 private struct _MsgPackSingleValueDecodingContainer: SingleValueDecodingContainer {
     let decoder: _MsgPackDecoder
     let codingPath: [CodingKey]
-    let value: MsgPackValue
+    let value: MsgPackDecodedValue
 
-    init(decoder: _MsgPackDecoder, codingPath: [CodingKey], value: MsgPackValue) {
+    init(decoder: _MsgPackDecoder, codingPath: [CodingKey], value: MsgPackDecodedValue) {
         self.decoder = decoder
         self.codingPath = codingPath
         self.value = value
@@ -378,19 +390,19 @@ private struct _MsgPackSingleValueDecodingContainer: SingleValueDecodingContaine
     }
 
     func decode(_: Bool.Type) throws -> Bool {
-        try decoder.unbox(value, as: Bool.self)!
+        try decoder.unbox(value, as: Bool.self)
     }
 
     func decode(_ type: String.Type) throws -> String {
-        try decoder.unbox(value, as: type)!
+        try decoder.unbox(value, as: type)
     }
 
     func decode(_: Double.Type) throws -> Double {
-        try decoder.unboxFloat64(value)!
+        try decoder.unboxFloat64(value)
     }
 
     func decode(_: Float.Type) throws -> Float {
-        try decoder.unboxFloat32(value)!
+        try decoder.unboxFloat32(value)
     }
 
     func decode(_: Int.Type) throws -> Int {
@@ -450,7 +462,7 @@ private struct _MsgPackSingleValueDecodingContainer: SingleValueDecodingContaine
 
 private struct MsgPackUnkeyedUnkeyedDecodingContainer: UnkeyedDecodingContainer {
     private enum Source {
-        case eager([MsgPackValue])
+        case eager([MsgPackDecodedValue])
         case lazy(LazyArrayCursor)
 
         var count: Int {
@@ -460,7 +472,7 @@ private struct MsgPackUnkeyedUnkeyedDecodingContainer: UnkeyedDecodingContainer 
             }
         }
 
-        func element(at index: Int) -> MsgPackValue {
+        func element(at index: Int) -> MsgPackDecodedValue {
             switch self {
             case let .eager(arr): return arr[index]
             case let .lazy(c): return c.element(at: index)
@@ -473,7 +485,7 @@ private struct MsgPackUnkeyedUnkeyedDecodingContainer: UnkeyedDecodingContainer 
     public private(set) var currentIndex: Int
     private var source: Source
 
-    init(referencing decoder: _MsgPackDecoder, container: MsgPackValue) {
+    init(referencing decoder: _MsgPackDecoder, container: MsgPackDecodedValue) {
         self.decoder = decoder
         codingPath = decoder.codingPath
         currentIndex = 0
@@ -524,13 +536,13 @@ private struct MsgPackUnkeyedUnkeyedDecodingContainer: UnkeyedDecodingContainer 
     mutating func decode(_: Bool.Type) throws -> Bool {
         let value = try getNextValue(ofType: String.self)
         currentIndex += 1
-        return try decoder.unbox(value, as: Bool.self)!
+        return try decoder.unbox(value, as: Bool.self)
     }
 
     mutating func decode(_: String.Type) throws -> String {
         let value = try getNextValue(ofType: String.self)
         currentIndex += 1
-        return try decoder.unbox(value, as: String.self)!
+        return try decoder.unbox(value, as: String.self)
     }
 
     mutating func decode(_: Double.Type) throws -> Double {
@@ -612,7 +624,7 @@ private struct MsgPackUnkeyedUnkeyedDecodingContainer: UnkeyedDecodingContainer 
     }
 
     @inline(__always)
-    private func getNextValue<T>(ofType _: T.Type) throws -> MsgPackValue {
+    private func getNextValue<T>(ofType _: T.Type) throws -> MsgPackDecodedValue {
         guard !isAtEnd else {
             let message: String
             if T.self == MsgPackUnkeyedUnkeyedDecodingContainer.self {
@@ -658,7 +670,7 @@ private struct MsgPackUnkeyedUnkeyedDecodingContainer: UnkeyedDecodingContainer 
     @inline(__always)
     private mutating func decodeFloat32() throws -> Float {
         let value = try getNextValue(ofType: Float.self)
-        let result = try decoder.unboxFloat32(value)!
+        let result = try decoder.unboxFloat32(value)
         currentIndex += 1
         return result
     }
@@ -666,7 +678,7 @@ private struct MsgPackUnkeyedUnkeyedDecodingContainer: UnkeyedDecodingContainer 
     @inline(__always)
     private mutating func decodeFloat64() throws -> Double {
         let value = try getNextValue(ofType: Double.self)
-        let result = try decoder.unboxFloat64(value)!
+        let result = try decoder.unboxFloat64(value)
         currentIndex += 1
         return result
     }
@@ -676,10 +688,10 @@ private struct MsgPackKeyedDecodingContainer<K: CodingKey>: KeyedDecodingContain
     typealias Key = K
 
     private enum Source {
-        case eager([String: MsgPackValue])
+        case eager([String: MsgPackDecodedValue])
         case lazy(LazyMapCursor)
 
-        func value(forStringKey key: String) -> MsgPackValue? {
+        func value(forStringKey key: String) -> MsgPackDecodedValue? {
             switch self {
             case let .eager(d): return d[key]
             case let .lazy(c): return c.value(forStringKey: key)
@@ -705,8 +717,8 @@ private struct MsgPackKeyedDecodingContainer<K: CodingKey>: KeyedDecodingContain
     private(set) var codingPath: [CodingKey]
     private var source: Source
 
-    static func asDictionary(value msgPackValue: MsgPackValue, using decoder: _MsgPackDecoder) -> [String: MsgPackValue] {
-        var result = [String: MsgPackValue]()
+    static func asDictionary(value msgPackValue: MsgPackDecodedValue, using decoder: _MsgPackDecoder) -> [String: MsgPackDecodedValue] {
+        var result = [String: MsgPackDecodedValue]()
         let a = msgPackValue.asDictionary()
         result.reserveCapacity(a.count)
         for (keyvalue, value) in a {
@@ -719,7 +731,7 @@ private struct MsgPackKeyedDecodingContainer<K: CodingKey>: KeyedDecodingContain
         return result
     }
 
-    init(referencing decoder: _MsgPackDecoder, container: MsgPackValue) {
+    init(referencing decoder: _MsgPackDecoder, container: MsgPackDecodedValue) {
         self.decoder = decoder
         if case let .lazyMap(c) = container.content {
             source = .lazy(c)
@@ -748,12 +760,12 @@ private struct MsgPackKeyedDecodingContainer<K: CodingKey>: KeyedDecodingContain
 
     func decode(_ type: Bool.Type, forKey key: Key) throws -> Bool {
         let value = try getValue(forKey: key)
-        return try decoder.unbox(value, as: type)!
+        return try decoder.unbox(value, as: type)
     }
 
     func decode(_ type: String.Type, forKey key: Key) throws -> String {
         let value = try getValue(forKey: key)
-        return try decoder.unbox(value, as: type)!
+        return try decoder.unbox(value, as: type)
     }
 
     func decode(_: Double.Type, forKey key: Key) throws -> Double {
@@ -849,7 +861,7 @@ private struct MsgPackKeyedDecodingContainer<K: CodingKey>: KeyedDecodingContain
     }
 
     @inline(__always)
-    private func getValue<LocalKey: CodingKey>(forKey key: LocalKey) throws -> MsgPackValue {
+    private func getValue<LocalKey: CodingKey>(forKey key: LocalKey) throws -> MsgPackDecodedValue {
         guard let value = source.value(forStringKey: key.stringValue) else {
             let context = DecodingError.Context(codingPath: codingPath, debugDescription: "No value assosiated with key \(key) (\"\(key.stringValue)\"")
             throw DecodingError.keyNotFound(key, context)
@@ -860,13 +872,13 @@ private struct MsgPackKeyedDecodingContainer<K: CodingKey>: KeyedDecodingContain
     @inline(__always)
     private func decodeFloat32(key: K) throws -> Float {
         let value = try getValue(forKey: key)
-        return try decoder.unboxFloat32(value)!
+        return try decoder.unboxFloat32(value)
     }
 
     @inline(__always)
     private func decodeFloat64(key: K) throws -> Double {
         let value = try getValue(forKey: key)
-        return try decoder.unboxFloat64(value)!
+        return try decoder.unboxFloat64(value)
     }
 
     @inline(__always)
@@ -936,3 +948,4 @@ private extension Optional {
         self = value
     }
 }
+#endif

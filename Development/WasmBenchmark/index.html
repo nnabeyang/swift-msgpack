@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="utf-8" />
+  <title>msgpack in the browser: swift-msgpack (wasm), @msgpack/msgpack and msgpackr</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 2rem; }
+    table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+    th, td { padding: 0.2rem 0.6rem; border-bottom: 1px solid #ddd; text-align: right; }
+    th:first-child, td:first-child { text-align: left; }
+    #status { font-family: ui-monospace, monospace; }
+  </style>
+</head>
+
+<body>
+  <p>
+    <button id="run" disabled>Run</button>
+    <span id="status">loading…</span>
+  </p>
+  <p>Microseconds per operation; “warm” is the median after warming up, “cold” the mean of the first 10.</p>
+  <div id="results"></div>
+  <script type="module" src="./bench.ts"></script>
+</body>
+
+</html>
