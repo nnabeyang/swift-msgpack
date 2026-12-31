@@ -5,6 +5,7 @@
 #
 # - wasm: the Swift SDK `swift-<version>-RELEASE_wasm-embedded`, run with wasmkit.
 # - macos: Embedded Swift for macOS. Fast, but `Darwin` can still be imported there, so it doesn't replace wasm.
+#   Only on the branch experimental/embedded, as `main` has the trait on Linux and WASI only.
 # - --no-run: build only.
 #
 # `swift` must be a swift.org toolchain, as Xcode's can't build for WebAssembly: with swiftly, the one `.swift-version`

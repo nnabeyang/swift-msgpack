@@ -15,7 +15,7 @@ This repository provides a **MessagePack encoder and decoder for Swift** that in
 
 - Encodes and decodes Swift types using the `Codable` protocol
 - Seamless integration with **Swift Package Manager**
-- Compatible with **Swift 6.4**, macOS 27 and iOS 27 or later
+- Compatible with **Swift 6**
 - Works on **Linux, iOS, and macOS**
 - Published under the **MIT License**
 
@@ -137,7 +137,16 @@ let package = Package(
 ### Traits
 
 - `Codable` (default): `MsgPackEncoder` and `MsgPackDecoder`, on Codable and Foundation.
-- `SwiftSerialization` (experimental): `MsgPackSerializer` and `MsgPackDeserializer`, on [swift-serialization](https://github.com/swiftlang/swift-serialization)'s common layer, which also work in Embedded Swift, such as WebAssembly. A package that uses only the default trait neither fetches nor builds swift-serialization.
+- `SwiftSerialization` (experimental, so its API may change): `MsgPackSerializer` and `MsgPackDeserializer`, on [swift-serialization](https://github.com/swiftlang/swift-serialization)'s common layer, which also work in Embedded Swift, such as WebAssembly. A package that uses only the default trait neither fetches nor builds swift-serialization.
+
+The traits need Swift 6.4; older versions of Swift get what `Codable` brings. Where each works depends on the branch, as swift-serialization needs macOS 27 and iOS 27:
+
+| Branch | `Codable` | `SwiftSerialization` |
+|---|---|---|
+| `main` | Linux, macOS 12, iOS 15 | Linux, WASI |
+| `experimental/embedded` | Linux, macOS 27, iOS 27 | Linux, WASI, macOS 27, iOS 27 |
+
+Where `SwiftSerialization` doesn't work, enabling it brings nothing.
 
 ```swift
 .package(url: "https://github.com/nnabeyang/swift-msgpack", branch: "experimental/embedded", traits: ["SwiftSerialization"]),
@@ -158,7 +167,7 @@ let bytes = try MsgPackSerializer().serialize(Point(x: 1, y: -2)) { span in span
 let point = try MsgPackDeserializer().deserialize(Point.self, from: bytes.span.bytes)
 ```
 
-In Embedded Swift, `String` keeps its Unicode data in a separate library, which an app that reads structs must link: pass `-lswiftUnicodeDataTables` to the linker, as `Development/EmbeddedDemo/Toolsets/UnicodeDataTables.json` does. `Date` is available with `import SwiftMsgpack`, also where Foundation isn't. `Development/EmbeddedDemo/build.sh` builds and runs a demo for WebAssembly or for Embedded Swift on macOS.
+In Embedded Swift, `String` keeps its Unicode data in a separate library, which an app that reads structs must link: pass `-lswiftUnicodeDataTables` to the linker, as `Development/EmbeddedDemo/Toolsets/UnicodeDataTables.json` does. `Date` is available with `import SwiftMsgpack`, also where Foundation isn't. `Development/EmbeddedDemo/build.sh` builds and runs a demo for WebAssembly or, on `experimental/embedded`, for Embedded Swift on macOS.
 
 ## License
 

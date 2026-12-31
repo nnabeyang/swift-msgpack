@@ -10,7 +10,7 @@
 //
 //===----------------------------------------------------------------------===//
 //
-// Modified by the swift-msgpack-embedded authors: a copy of
+// Modified by the swift-msgpack authors: a copy of
 // Sources/FoundationEssentials/Date.swift from swift-foundation
 // (https://github.com/swiftlang/swift-foundation, commit 61e149c6659456471aa3f22bc9ddb63ffbd8fdee),
 // for Embedded Swift until the toolchain ships Foundation for it. The license is in LICENSE.md next to this file.
