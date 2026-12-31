@@ -236,9 +236,9 @@ final class LazyDecodeTests: XCTestCase {
         let entries: [(String, String)] = (0 ..< 100).map { ("key_\($0)", "v\($0)") }
         let data = try encoder.encode(OrderedEntries(entries: entries))
 
-        data.withUnsafeBytes { (raw: UnsafeRawBufferPointer) in
+        try data.withUnsafeBytes { (raw: UnsafeRawBufferPointer) in
             let scanner = MsgPackScanner(source: data, ptr: raw.baseAddress!, count: raw.count)
-            guard case let .lazyMap(cursor) = scanner.scanLazy().content else {
+            guard case let .lazyMap(cursor) = try scanner.scanLazy().content else {
                 XCTFail("expected .lazyMap at root")
                 return
             }
@@ -266,9 +266,9 @@ final class LazyDecodeTests: XCTestCase {
         let arr = Array(0 ..< 20)
         let data = try encoder.encode(arr)
 
-        data.withUnsafeBytes { (raw: UnsafeRawBufferPointer) in
+        try data.withUnsafeBytes { (raw: UnsafeRawBufferPointer) in
             let scanner = MsgPackScanner(source: data, ptr: raw.baseAddress!, count: raw.count)
-            guard case let .lazyArray(cursor) = scanner.scanLazy().content else {
+            guard case let .lazyArray(cursor) = try scanner.scanLazy().content else {
                 XCTFail("expected .lazyArray at root")
                 return
             }

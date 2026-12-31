@@ -1,6 +1,9 @@
 #if Codable
 import Foundation
 
+// `MsgPackScanner.scanLazy()` skipped over all the elements when it made the cursor, and threw if any was broken. Reading
+// them again can't fail, hence `try!`: `contains(_:)` and `allKeys` of a keyed container can't throw.
+
 final class LazyArrayCursor {
     let scanner: MsgPackScanner
     let start: UnsafeRawPointer
@@ -27,7 +30,7 @@ final class LazyArrayCursor {
         precondition(index >= 0 && index < count, "LazyArrayCursor element(at:) out of range \(index) vs count \(count)")
         while materialised.count <= index {
             scanner.seek(to: nextElement)
-            materialised.append(scanner.scanLazy())
+            materialised.append(try! scanner.scanLazy())
             nextElement = scanner.currentPointer
         }
         return materialised[index]
@@ -36,7 +39,7 @@ final class LazyArrayCursor {
     func elements() -> [MsgPackDecodedValue] {
         while materialised.count < count {
             scanner.seek(to: nextElement)
-            materialised.append(scanner.scanLazy())
+            materialised.append(try! scanner.scanLazy())
             nextElement = scanner.currentPointer
         }
         return materialised
@@ -70,8 +73,8 @@ final class LazyMapCursor {
 
     private func consumeNext() -> (MsgPackDecodedValue, MsgPackDecodedValue, String?) {
         scanner.seek(to: nextPair)
-        let k = scanner.scanLazy()
-        let v = scanner.scanLazy()
+        let k = try! scanner.scanLazy()
+        let v = try! scanner.scanLazy()
         nextPair = scanner.currentPointer
         consumedPairs += 1
         pairs.append((k, v))

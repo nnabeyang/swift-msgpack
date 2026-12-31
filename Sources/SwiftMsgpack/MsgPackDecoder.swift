@@ -45,19 +45,23 @@ open class MsgPackDecoder {
         self.options = options
     }
 
-    private func scanRoot(_ scanner: MsgPackScanner) -> MsgPackDecodedValue {
-        if options.contains(.lazyScan) {
-            return scanner.scanLazy()
+    private func scanRoot(_ data: Data, _ bytes: UnsafeRawBufferPointer) throws(MsgPackDecodingError) -> MsgPackDecodedValue {
+        // Empty data may have no address.
+        guard let start = bytes.baseAddress else {
+            throw .dataCorrupted
         }
-        return scanner.scan()
+        let scanner = MsgPackScanner(source: data, ptr: start, count: bytes.count)
+        if options.contains(.lazyScan) {
+            return try scanner.scanLazy()
+        }
+        return try scanner.scan()
     }
 
     open func decode<T: Decodable>(_ type: T.Type, from data: Data) throws -> T {
         try data.withUnsafeBytes {
-            let scanner: MsgPackScanner = .init(source: data, ptr: $0.baseAddress!, count: $0.count)
-            let value = scanRoot(scanner)
-            let decoder: _MsgPackDecoder = .init(from: value, source: data)
             do {
+                let value = try scanRoot(data, $0)
+                let decoder: _MsgPackDecoder = .init(from: value, source: data)
                 return try decoder.unwrap(as: T.self)
             } catch {
                 if let error = error as? MsgPackDecodingError {
@@ -71,10 +75,9 @@ open class MsgPackDecoder {
     @available(macOS 14, iOS 17, tvOS 17, watchOS 10, *)
     open func decode<T: DecodableWithConfiguration>(_ type: T.Type, from data: Data, configuration: T.DecodingConfiguration) throws -> T {
         try data.withUnsafeBytes {
-            let scanner: MsgPackScanner = .init(source: data, ptr: $0.baseAddress!, count: $0.count)
-            let value = scanRoot(scanner)
-            let decoder: _MsgPackDecoder = .init(from: value, source: data)
             do {
+                let value = try scanRoot(data, $0)
+                let decoder: _MsgPackDecoder = .init(from: value, source: data)
                 return try decoder.unwrap(as: T.self, configuration: configuration)
             } catch {
                 if let error = error as? MsgPackDecodingError {
