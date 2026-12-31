@@ -4,12 +4,13 @@
 import PackageDescription
 
 /// Where the SwiftSerialization trait works. Elsewhere it brings nothing, and swift-serialization isn't linked: it
-/// needs macOS 27 and iOS 27, and SwiftPM refuses to link it to a package that supports older versions.
-let serializationPlatforms: [Platform] = [.linux, .wasi, .macOS, .macCatalyst, .iOS]
+/// needs macOS 27 and iOS 27, and SwiftPM refuses to link it to a package that supports older versions. The branch
+/// experimental/embedded, which needs them too, has macOS and iOS here.
+let serializationPlatforms: [Platform] = [.linux, .wasi]
 
 let package = Package(
     name: "swift-msgpack",
-    platforms: [.macOS("27"), .iOS("27")],
+    platforms: [.macOS(.v12), .iOS(.v15)],
     products: [
         .library(
             name: "SwiftMsgpack",
