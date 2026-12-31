@@ -34,9 +34,9 @@ The inputs come from two places: the real-world corpora are the binary target `M
 
 ## Testing the library
 
-The project also has the scheme `SwiftMsgpackTests`, which runs the library's own tests (`Tests/SwiftMsgpackTests`) on macOS and the iOS Simulator. It tests in the Debug configuration, because the tests use `@testable import`. It is here because Xcode Cloud tests an app and can't build a package alone, so the scheme builds the app too, and its test plan of the same name has the package's tests. The workflow `Tests` of Xcode Cloud runs it on macOS.
+The project also has the scheme `SwiftMsgpackTests`, which runs the library's own tests, those of the SwiftSerialization trait too, on macOS and the iOS Simulator. It tests in the Debug configuration, because the tests use `@testable import`. It is here because Xcode Cloud tests an app and can't build a package alone, so the scheme builds the app too, and its test plan of the same name has the package's tests. The workflow `Tests` of Xcode Cloud runs it on macOS.
 
-`.github/workflows/xcode-cloud.yml` starts `Tests` once, when a pull request to `main` that changes `Sources`, `Tests` or `Package.swift` is opened. A later push doesn't start it: the owner's comment `/tests` does.
+`.github/workflows/xcode-cloud.yml` starts `Tests` once, when a pull request that changes `Sources`, `Tests` or a manifest of the package is opened. A later push doesn't start it: the owner's comment `/tests` does.
 
 GitHub Actions runs the tests of a pull request on Linux only, while GitHub's macOS runners are short. Starting `.github/workflows/main.yml` by hand, with `gh workflow run main.yml --ref <branch>`, runs them on iOS and macOS too. Run the tests on iOS that way or locally when an `@available` changes and before a release.
 
@@ -44,7 +44,7 @@ The check of `Tests` isn't required for merging, because a pull request without 
 
 ## Layout
 
-- `Packages/BenchmarkSupport` has the synthetic fixtures, their models, and `Codec`, the encoder and decoder that the benchmarks use.
-- `SwiftMsgpackBenchmarksTests/Benchmarks` holds the benchmarks, measured with XCTest's `measure(metrics:)`. `BenchmarkApp.xctestplan` runs all the tests three times, each in a new process, because a process can favor a benchmark for as long as it runs; `scripts/compare-results.py` takes the medians over all three.
+- `Packages/BenchmarkSupport` has the synthetic fixtures, their models, and `Codec`, the encoder and decoder that the benchmarks use. It builds the library with the SwiftSerialization trait too.
+- `SwiftMsgpackBenchmarksTests/Benchmarks` holds the benchmarks, measured with XCTest's `measure(metrics:)`. `BenchmarkApp.xctestplan` runs all the tests three times, each in a new process, because a process can favor a benchmark for as long as it runs; `scripts/compare-results.py` takes the medians over all three. `SerializationDecodeBenchmarks` measures the SwiftSerialization trait, and repeats each decode as many times as `LazyDecodeBenchmarks` does; the class says what each variant reads.
 - `SwiftMsgpackBenchmarksTests/*Tests.swift` check the inputs with Swift Testing: the fingerprints of the fixtures, and that the encoder and the decoder write and read them.
 - `ci_scripts` and the other scripts are for the library's tests on Xcode Cloud.

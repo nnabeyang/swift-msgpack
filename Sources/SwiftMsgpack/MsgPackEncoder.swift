@@ -1,3 +1,4 @@
+#if Codable
 import Foundation
 
 private protocol _MsgPackDictionaryEncodableMarker {}
@@ -23,7 +24,7 @@ open class MsgPackEncoder {
 
     open func encode<T: Encodable>(_ value: T) throws -> Data {
         let value: MsgPackEncodedValue = try encodeAsMsgPackValue(value)
-        let writer = MsgPackValue.Writer()
+        let writer = MsgPackDecodedValue.Writer()
         let bytes = writer.writeValue(value)
         return Data(bytes)
     }
@@ -31,7 +32,7 @@ open class MsgPackEncoder {
     @available(macOS 14, iOS 17, tvOS 17, watchOS 10, *)
     open func encode<T: EncodableWithConfiguration>(_ value: T, configuration: T.EncodingConfiguration) throws -> Data {
         let value: MsgPackEncodedValue = try encodeAsMsgPackValue(value, configuration: configuration)
-        let writer = MsgPackValue.Writer()
+        let writer = MsgPackDecodedValue.Writer()
         let bytes = writer.writeValue(value)
         return Data(bytes)
     }
@@ -1007,3 +1008,4 @@ extension UInt {
     static let maxUint4 = 1 << 4 - 1
     static let maxUint5 = 1 << 5 - 1
 }
+#endif

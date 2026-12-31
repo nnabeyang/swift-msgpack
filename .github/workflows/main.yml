@@ -32,7 +32,9 @@ jobs:
               - 'Tests/**'
               - 'Example/**'
               - 'Package.swift'
+              - 'Package@swift-6.4.swift'
               - 'Package.resolved'
+              - 'Development/EmbeddedDemo/**'
               - '.github/workflows/**'
               - '.swiftformat'
               - 'format.sh'
@@ -42,11 +44,11 @@ jobs:
   # runners are back, give it the `needs` and `if` of `test-linux`, and check its result in `ci-required`.
   test-apple-platforms:
     if: github.event_name == 'workflow_dispatch'
-    name: Test on Apple Platforms (Xcode 26.6)
-    runs-on: macOS-26
+    name: Test on Apple Platforms (Xcode 27.3)
+    runs-on: xcode-27
     timeout-minutes: 30
     env:
-      DEVELOPER_DIR: /Applications/Xcode_26.6.app
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app
     strategy:
       matrix:
         target: [iOS, macOS]
@@ -57,8 +59,8 @@ jobs:
         run: |
           set -o pipefail
           if [ "${{ matrix.target }}" = "iOS" ]; then
-            # Xcode 26.6 has the simulator runtime of iOS 26.5.
-            DESTINATION="platform=iOS Simulator,name=iPhone 17e,OS=26.5"
+            # The image has no simulator runtime of iOS 27.3.
+            DESTINATION="platform=iOS Simulator,name=iPhone 17e,OS=27.2"
           else
             DESTINATION="platform=macOS"
           fi
@@ -82,15 +84,52 @@ jobs:
     strategy:
       matrix:
         include:
+          # Package.swift, without the traits.
           - swift_version: "6.1"
             container_image: "swift:6.1-noble"
+            traits: false
           - swift_version: "6.3.2"
             container_image: "swift:6.3.2-noble"
+            traits: false
+          # Package@swift-6.4.swift.
+          - swift_version: "6.4"
+            container_image: "swift:6.4-noble"
+            traits: true
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
       - name: Run SwiftPM tests
         run: swift test
+      - name: Run SwiftPM tests with only the SwiftSerialization trait
+        if: matrix.traits
+        run: swift test --traits SwiftSerialization
+      - name: Run SwiftPM tests with both traits
+        if: matrix.traits
+        run: swift test --traits Codable,SwiftSerialization
+
+  # Builds the SwiftSerialization trait for Embedded Swift with the demo, which
+  # specializes the generic code as an app would, and runs it with wasmkit.
+  # The Swift SDK must be of the same version as the toolchain of the image.
+  test-embedded-wasm:
+    needs: changes
+    if: >-
+      needs.changes.outputs.code == 'true'
+      || github.event_name == 'push'
+      || github.event_name == 'workflow_dispatch'
+    name: Test on Embedded Swift (wasm)
+    runs-on: ubuntu-latest
+    container:
+      image: swift:6.4.4-noble
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Install the Swift SDK for WebAssembly
+        run: >-
+          swift sdk install
+          https://download.swift.org/swift-6.4.4-release/wasm-sdk/swift-6.4.4-RELEASE/swift-6.4.4-RELEASE_wasm.artifactbundle.tar.gz
+          --checksum 01e9c7af493f398d545050d5279901fff0fd9f3d0bd2fb345fd5ea862063a734
+      - name: Build and run the demo
+        run: Development/EmbeddedDemo/build.sh wasm
 
   # Single always-running umbrella check. Set this as the only required
   # status check in branch protection so docs-only PRs (which skip the
@@ -98,15 +137,19 @@ jobs:
   # branch protection in the GitHub UI.
   ci-required:
     name: CI Required
-    needs: [test-linux]
+    needs: [test-linux, test-embedded-wasm]
     if: always()
     runs-on: ubuntu-latest
     steps:
       - name: Verify required jobs did not fail or cancel
         run: |
           linux="${{ needs.test-linux.result }}"
+          wasm="${{ needs.test-embedded-wasm.result }}"
           echo "test-linux: $linux"
-          case "$linux" in
-            success|skipped) ;;
-            *) echo "Required job did not pass (result=$linux)"; exit 1 ;;
-          esac
+          echo "test-embedded-wasm: $wasm"
+          for r in "$linux" "$wasm"; do
+            case "$r" in
+              success|skipped) ;;
+              *) echo "Required job did not pass (result=$r)"; exit 1 ;;
+            esac
+          done

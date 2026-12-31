@@ -48,4 +48,30 @@ struct FixtureTests {
         #expect(pick100.entries.count == 100)
         #expect(pick100.entries["key_99"] == "value_99")
     }
+
+    /// The SwiftSerialization trait, which `SerializationDecodeBenchmarks` measures, reads what `MsgPackDecoder` reads.
+    @Test
+    func serializationReadsWhatTheDecoderReads() throws {
+        let codec = Codec(lazy: false)
+        for fixture in [FixtureID.stringMap10, .stringMap100, .stringMap1000] {
+            let data = try BenchmarkFixtures.encoded(fixture)
+            #expect(try deserializeWithSerialization([String: String].self, from: data) == codec.decode([String: String].self, from: data))
+        }
+        let nested = try BenchmarkFixtures.encoded(.nestedMap100x5)
+        #expect(
+            try deserializeWithSerialization([String: [String: String]].self, from: nested)
+                == codec.decode([String: [String: String]].self, from: nested))
+
+        let map = try BenchmarkFixtures.encoded(.stringMap1000)
+        func expectPicks<Count: PickCount>(_: Count.Type) throws {
+            let picked = try codec.decode(PartialPick<Count>.self, from: map).entries
+            #expect(try deserializeWithSerialization(SerializationPartialPick<Count>.self, from: map).entries == picked)
+            #expect(try deserializeWithSerialization(SerializationPartialPickFields<Count>.self, from: map).entries == picked)
+            #expect(try deserializeWithSerialization(SerializationPartialPickStop<Count>.self, from: map).entries == picked)
+            #expect(try deserializeWithSerialization(SerializationPartialPickFieldsStop<Count>.self, from: map).entries == picked)
+        }
+        try expectPicks(Pick3.self)
+        try expectPicks(Pick30.self)
+        try expectPicks(Pick100.self)
+    }
 }
