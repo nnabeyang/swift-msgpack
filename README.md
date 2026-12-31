@@ -122,7 +122,7 @@ let package = Package(
     // name, platforms, products, etc.
     dependencies: [
         // other dependencies
-        .package(url: "https://github.com/nnabeyang/swift-msgpack", from: "1.2.1"),
+        .package(url: "https://github.com/nnabeyang/swift-msgpack", from: "1.3.0"),
     ],
     targets: [
         .executableTarget(name: "<executable-target-name>", dependencies: [
@@ -143,12 +143,15 @@ The traits need Swift 6.4; older versions of Swift get what `Codable` brings. Wh
 
 | Branch | `Codable` | `SwiftSerialization` |
 |---|---|---|
-| `main` | Linux, macOS 12, iOS 15 | Linux, WASI |
+| `main`, and the releases | Linux, macOS 12, iOS 15 | Linux, WASI |
 | `experimental/embedded` | Linux, macOS 27, iOS 27 | Linux, WASI, macOS 27, iOS 27 |
 
 Where `SwiftSerialization` doesn't work, enabling it brings nothing.
 
 ```swift
+// Linux and WASI
+.package(url: "https://github.com/nnabeyang/swift-msgpack", from: "1.3.0", traits: ["SwiftSerialization"]),
+// macOS and iOS too
 .package(url: "https://github.com/nnabeyang/swift-msgpack", branch: "experimental/embedded", traits: ["SwiftSerialization"]),
 ```
 
